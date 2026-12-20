@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hibi Note</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== ログイン画面 ===== -->
+  <section id="login-screen">
+    <h1>Hibi Note</h1>
+    <p>毎日を、やさしく記録しよう。</p>
+
+    <form>
+      <label for="email">メールアドレス</label>
+      <input type="email" id="email" placeholder="example@mail.com">
+
+      <label for="password">パスワード</label>
+      <input type="password" id="password">
+
+      <button type="submit">ログイン</button>
+      <button type="button">Googleでログイン</button>
+    </form>
+
+    <p><a href="#">はじめての方は新規登録</a></p>
+  </section>
+
+  <hr>
+
+  <!-- ===== ホーム画面（今日） ===== -->
+  <header>
+    <h1>Hibi Note</h1>
+    <button type="button">ログアウト</button>
+  </header>
+
+  <main>
+
+    <!-- 日付の切り替え -->
+    <nav>
+      <button type="button">◀ 前の日</button>
+      <h2>2026年12月20日（日）</h2>
+      <button type="button">次の日 ▶</button>
+    </nav>
+
+    <!-- 今日の予定 -->
+    <section id="schedule">
+      <h2>今日の予定</h2>
+      <form>
+        <input type="text" placeholder="予定を入力">
+        <button type="submit">追加</button>
+      </form>
+      <ul>
+        <li>打ち合わせ <button type="button">削除</button></li>
+        <li>買い物 <button type="button">削除</button></li>
+      </ul>
+    </section>
+
+    <!-- ToDoリスト -->
+    <section id="todo">
+      <h2>ToDoリスト</h2>
+      <form>
+        <input type="text" placeholder="やることを入力">
+        <button type="submit">追加</button>
+      </form>
+
+      <h3>未完了</h3>
+      <ul>
+        <li><input type="checkbox"> 資料を作る <button type="button">削除</button></li>
+        <li><input type="checkbox"> 洗濯をする <button type="button">削除</button></li>
+      </ul>
+
+      <h3>完了済</h3>
+      <ul>
+        <li><input type="checkbox" checked> メールを返信する <button type="button">削除</button></li>
+      </ul>
+    </section>
+
+    <!-- 今日の日記 -->
+    <section id="diary">
+      <h2>今日の日記</h2>
+      <textarea rows="5" placeholder="今日はどんな一日でしたか？"></textarea>
+      <button type="button">保存</button>
+    </section>
+
+    <!-- 達成記録 -->
+    <section id="achievement">
+      <h2>達成記録</h2>
+      <form>
+        <input type="text" placeholder="今日できたことを入力">
+        <button type="submit">記録する</button>
+      </form>
+      <ul>
+        <li>メールを返信する（ToDoから）</li>
+        <li>早起きできた</li>
+      </ul>
+    </section>
+
+  </main>
+
+</body>
+</html>

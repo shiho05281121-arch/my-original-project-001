@@ -1,0 +1,270 @@
+/* ===== 色の設定（ここを変えると全体の色が変わります） ===== */
+:root {
+  --green-bg: #f1f8f1;      /* 背景：ごく淡い緑 */
+  --green-light: #dcefdc;   /* 淡い緑 */
+  --green-main: #6fae75;    /* メインの緑 */
+  --green-dark: #3f7a4a;    /* 濃い緑（見出し・ボタン文字） */
+  --text: #2f3b30;          /* 文字色 */
+  --text-sub: #6b7a6c;      /* 補助の文字色 */
+  --white: #ffffff;
+  --line: #d3e4d3;          /* 線の色 */
+}
+
+/* ===== 全体 ===== */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--green-bg);
+  color: var(--text);
+  font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+h1, h2, h3 {
+  color: var(--green-dark);
+  line-height: 1.4;
+}
+
+h1 { font-size: 1.6rem; margin: 0; }
+h2 { font-size: 1.15rem; margin: 0 0 16px; }
+h3 { font-size: 0.95rem; margin: 20px 0 8px; color: var(--text-sub); }
+
+hr {
+  border: none;
+  border-top: 2px dashed var(--line);
+  margin: 40px 0;
+}
+
+/* ===== 入力欄・ボタン ===== */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--text);
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+input:focus,
+textarea:focus {
+  outline: 3px solid var(--green-light);
+  border-color: var(--green-main);
+}
+
+textarea {
+  resize: vertical;
+  margin-bottom: 12px;
+}
+
+button {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 10px;
+  background: var(--green-main);
+  color: var(--white);
+  font-size: 0.95rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--green-dark);
+}
+
+/* ===== ログイン画面 ===== */
+#login-screen {
+  max-width: 400px;
+  margin: 40px auto 0;
+  padding: 32px 24px;
+  background: var(--white);
+  border-radius: 20px;
+  text-align: center;
+}
+
+#login-screen p {
+  color: var(--text-sub);
+  margin: 8px 0 24px;
+}
+
+#login-screen form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+#login-screen label {
+  font-size: 0.9rem;
+  color: var(--text-sub);
+  margin-top: 8px;
+}
+
+#login-screen button {
+  margin-top: 12px;
+}
+
+/* Googleボタンは白地で目立たせすぎない */
+#login-screen button[type="button"] {
+  background: var(--white);
+  color: var(--green-dark);
+  border: 1px solid var(--green-main);
+}
+
+#login-screen button[type="button"]:hover {
+  background: var(--green-light);
+}
+
+#login-screen a {
+  color: var(--green-dark);
+  font-size: 0.9rem;
+}
+
+/* ===== ホーム画面：上のバー ===== */
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
+}
+
+header button {
+  background: transparent;
+  color: var(--green-dark);
+  border: 1px solid var(--line);
+}
+
+header button:hover {
+  background: var(--green-light);
+}
+
+/* ===== ホーム画面：中身 ===== */
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+/* 日付の切り替え */
+nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+nav h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  text-align: center;
+}
+
+nav button {
+  background: var(--green-light);
+  color: var(--green-dark);
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+nav button:hover {
+  background: var(--green-main);
+  color: var(--white);
+}
+
+/* 各セクション（カード） */
+main section {
+  background: var(--white);
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 20px;
+}
+
+/* 追加フォーム（入力欄＋ボタンを横並び） */
+main form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+main form button {
+  white-space: nowrap;
+}
+
+/* 一覧 */
+main ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+main li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+main li:last-child {
+  border-bottom: none;
+}
+
+/* 一覧の中の削除ボタンは右端に寄せて控えめに */
+main li button {
+  margin-left: auto;
+  padding: 4px 12px;
+  background: transparent;
+  color: var(--text-sub);
+  border: 1px solid var(--line);
+  font-size: 0.8rem;
+}
+
+main li button:hover {
+  background: var(--green-light);
+  color: var(--green-dark);
+}
+
+/* チェックボックスを押しやすい大きさに */
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green-main);
+}
+
+/* 完了済は少し薄く */
+#todo ul:last-of-type li {
+  color: var(--text-sub);
+  text-decoration: line-through;
+}
+
+/* ===== スマホ向け（画面幅が狭いとき） ===== */
+@media (max-width: 480px) {
+  main section {
+    padding: 20px 16px;
+  }
+
+  nav {
+    flex-wrap: wrap;
+  }
+
+  nav h2 {
+    order: -1;
+    width: 100%;
+  }
+
+  nav button {
+    flex: 1;
+  }
+}
