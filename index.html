@@ -47,14 +47,16 @@
     <!-- 今日の予定 -->
     <section id="schedule">
       <h2>今日の予定</h2>
-      <form>
-        <input type="text" placeholder="予定を入力">
+      <form id="schedule-form">
+        <input type="text" id="schedule-input" placeholder="予定を入力">
         <button type="submit">追加</button>
       </form>
-      <ul>
-        <li>打ち合わせ <button type="button">削除</button></li>
-        <li>買い物 <button type="button">削除</button></li>
-      </ul>
+
+      <h3>未完了</h3>
+      <ul id="schedule-list"></ul>
+
+      <h3>完了済</h3>
+      <ul id="schedule-done-list"></ul>
     </section>
 
     <!-- ToDoリスト -->
@@ -99,5 +101,6 @@
 
   </main>
 
+  <script src="script.js"></script>
 </body>
 </html>

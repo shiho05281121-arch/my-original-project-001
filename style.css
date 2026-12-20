@@ -250,7 +250,8 @@ input[type="checkbox"] {
 }
 
 /* 完了済は少し薄く */
-#todo ul:last-of-type li {
+#todo ul:last-of-type li,
+#schedule ul:last-of-type li {
   color: var(--text-sub);
   text-decoration: line-through;
 }
