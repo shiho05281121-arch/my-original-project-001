@@ -150,9 +150,13 @@ header button:hover {
 
 /* ===== ホーム画面：中身 ===== */
 main {
-  max-width: 640px;
+  max-width: 1000px;
   margin: 0 auto;
   padding: 24px 16px 64px;
+  /* 4つのカードを2列×2段に並べる */
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
 }
 
 /* 日付の切り替え */
@@ -161,7 +165,10 @@ nav {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  margin-bottom: 24px;
+  grid-column: 1 / -1; /* カードの上に1段で置く */
+  width: 100%;
+  max-width: 640px;    /* 横いっぱいにせず、元の幅にする */
+  margin: 0 auto;      /* 中央に置く */
 }
 
 nav h2 {
@@ -188,7 +195,6 @@ main section {
   background: var(--white);
   border-radius: 16px;
   padding: 24px;
-  margin-bottom: 20px;
 }
 
 /* 追加フォーム（入力欄＋ボタンを横並び） */
@@ -247,6 +253,13 @@ input[type="checkbox"] {
 #todo ul:last-of-type li {
   color: var(--text-sub);
   text-decoration: line-through;
+}
+
+/* ===== タブレット・スマホ向け：1列に戻す ===== */
+@media (max-width: 720px) {
+  main {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ===== スマホ向け（画面幅が狭いとき） ===== */
