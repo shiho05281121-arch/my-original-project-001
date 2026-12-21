@@ -430,6 +430,7 @@ input[type="checkbox"] {
 }
 
 .calendar-table td {
+  position: relative; /* マークを右下に置くため */
   height: 72px;
   vertical-align: top;
   text-align: left; /* 日付はマスの左上 */
@@ -453,10 +454,53 @@ input[type="checkbox"] {
 
 /* 今日：淡い緑の背景で囲む */
 .calendar-table .today .day-number {
-  background: var(--green-light);
-  border: 1px solid var(--green-main);
+  background: var(--green-dark); /* 濃いグリーン */
+  border-color: var(--green-dark);
+  color: #ffffff;
 }
 
 /* 日付のマス：タップできる */
 .calendar-table td.has-date { cursor: pointer; }
 .calendar-table td.has-date:hover { background: var(--green-bg); }
+
+/* 日記・予定・ToDo のマーク（日付の右下に並ぶ。すべて正円） */
+.marks {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: flex;
+  gap: 3px;
+}
+
+.mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.mark-diary { background: #dcefdc; }                 /* 淡いグリーン */
+.mark-schedule { background: #f5e9d3; }              /* 淡いベージュ */
+.mark-todo { background: #e9e0f6; }                  /* 薄紫 */
+
+.mark .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.mark-diary .dot { background: #6fae75; }            /* 少し濃いグリーン */
+.mark-schedule .dot { background: #cfa96a; }         /* 少し濃いベージュ */
+
+.mark svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: #7e5cb8;                                   /* 紫のレ点 */
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

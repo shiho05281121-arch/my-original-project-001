@@ -532,6 +532,7 @@ function showDate() {
   clearTimeout(diaryMessageTimer);
   renderAll();
   showDiary();
+  renderCalendar(); // カレンダーのマークも、最新のデータに合わせる
 }
 
 // 日付を切り替える
@@ -563,6 +564,52 @@ const calendarBody = document.getElementById("calendar-body");
 // 今、カレンダーに出している月（その月の1日）
 let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
+// その日のマーク（日記・予定・ToDo）を作る。何も入力されていなければ null
+function createMarks(day) {
+  if (!day) {
+    return null;
+  }
+  const box = document.createElement("div");
+  box.className = "marks";
+
+  function addMark(className, label) {
+    const mark = document.createElement("span");
+    mark.className = "mark " + className;
+    mark.title = label;
+    box.appendChild(mark);
+    return mark;
+  }
+
+  // 日記：淡いグリーンの円の中に、濃いグリーンの小さな丸
+  if (day.diary !== "" || (day.diaryDraft !== null && day.diaryDraft !== "")) {
+    const mark = addMark("mark-diary", "日記");
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    mark.appendChild(dot);
+  }
+
+  // 予定：淡いベージュの円の中に、濃いベージュの小さな丸
+  if (day.schedule.length > 0) {
+    const mark = addMark("mark-schedule", "予定");
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    mark.appendChild(dot);
+  }
+
+  // ToDo：薄紫の円の中に、小さなレ点
+  if (day.todo.length > 0) {
+    const mark = addMark("mark-todo", "ToDo");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 10 10");
+    const check = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    check.setAttribute("points", "1.5,5.5 4,8 8.5,2");
+    svg.appendChild(check);
+    mark.appendChild(svg);
+  }
+
+  return box.children.length > 0 ? box : null;
+}
+
 function renderCalendar() {
   const year = calendarMonth.getFullYear();
   const month = calendarMonth.getMonth();
@@ -588,6 +635,13 @@ function renderCalendar() {
         span.className = "day-number";
         span.textContent = dayNumber;
         td.appendChild(span);
+
+        // その日に、日記・予定・ToDo が入力されていれば、右下にマークを並べる
+        const key0 = toDateKey(new Date(year, month, dayNumber));
+        const marks = createMarks(data.days[key0]);
+        if (marks) {
+          td.appendChild(marks);
+        }
 
         // 日付をタップしたら、その日のホームへ移動する
         td.classList.add("has-date");
