@@ -376,3 +376,77 @@ input[type="checkbox"] {
     flex: 1;
   }
 }
+
+/* ===== カレンダーのページ ===== */
+#calendar-page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+.calendar-box {
+  background: #ffffff; /* カレンダーの背景は白 */
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.calendar-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.calendar-top h2 {
+  margin: 0;
+  text-align: left; /* 左上に「年月」 */
+}
+
+.calendar-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.calendar-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: #ffffff;
+}
+
+.calendar-table th,
+.calendar-table td {
+  border: 1px solid var(--line);
+  text-align: center;
+  padding: 0;
+}
+
+.calendar-table th {
+  padding: 8px 0;
+  font-weight: bold;
+}
+
+.calendar-table td {
+  height: 72px;
+  vertical-align: top;
+  padding: 6px 0;
+}
+
+.calendar-table .sun { color: #d93025; } /* 日：赤 */
+.calendar-table .sat { color: #1a5fd0; } /* 土：青 */
+
+.calendar-table .day-number {
+  display: inline-block;
+  min-width: 2em;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+/* 今日：淡い緑の背景で囲む */
+.calendar-table .today .day-number {
+  background: var(--green-light);
+  border: 1px solid var(--green-main);
+}

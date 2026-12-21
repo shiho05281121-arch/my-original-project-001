@@ -549,6 +549,77 @@ document.getElementById("next-day").addEventListener("click", function () {
   changeDate(1);
 });
 
+// ===== 7.5 カレンダーのページ =====
+//   ・日曜日始まり。上の「カレンダー」ボタンで、ホームと切り替える
+//   ・今日の日付は、淡い緑で囲む
+
+const calendarPage = document.getElementById("calendar-page");
+const homePage = document.getElementById("home-page");
+const calendarButton = document.getElementById("calendar-button");
+const calendarTitle = document.getElementById("calendar-title");
+const calendarBody = document.getElementById("calendar-body");
+
+// 今、カレンダーに出している月（その月の1日）
+let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+
+function renderCalendar() {
+  const year = calendarMonth.getFullYear();
+  const month = calendarMonth.getMonth();
+  calendarTitle.textContent = year + "年" + (month + 1) + "月";
+  calendarBody.replaceChildren();
+
+  const firstWeekday = new Date(year, month, 1).getDay();       // 1日の曜日（日曜=0）
+  const lastDate = new Date(year, month + 1, 0).getDate();      // その月の日数
+  const weeks = Math.ceil((firstWeekday + lastDate) / 7);
+
+  for (let w = 0; w < weeks; w++) {
+    const tr = document.createElement("tr");
+    for (let d = 0; d < 7; d++) {
+      const td = document.createElement("td");
+      const dayNumber = w * 7 + d - firstWeekday + 1;
+      if (dayNumber >= 1 && dayNumber <= lastDate) {
+        if (d === 0) { td.className = "sun"; }
+        if (d === 6) { td.className = "sat"; }
+        if (toDateKey(new Date(year, month, dayNumber)) === todayKey) {
+          td.className += " today";
+        }
+        const span = document.createElement("span");
+        span.className = "day-number";
+        span.textContent = dayNumber;
+        td.appendChild(span);
+      }
+      tr.appendChild(td);
+    }
+    calendarBody.appendChild(tr);
+  }
+}
+
+function showCalendar(show) {
+  calendarPage.hidden = !show;
+  homePage.hidden = show;
+  calendarButton.textContent = show ? "ホーム" : "カレンダー";
+  if (show) {
+    calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    renderCalendar();
+  }
+}
+
+calendarButton.addEventListener("click", function () {
+  showCalendar(calendarPage.hidden);
+});
+document.getElementById("calendar-prev").addEventListener("click", function () {
+  calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1);
+  renderCalendar();
+});
+document.getElementById("calendar-next").addEventListener("click", function () {
+  calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1);
+  renderCalendar();
+});
+document.getElementById("calendar-today").addEventListener("click", function () {
+  calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  renderCalendar();
+});
+
 // ===== 8. 日が変わったときの確認 =====
 
 // ページを開いたままで日付が変わったら、持ち越しをして、画面を切り替える
@@ -565,6 +636,7 @@ function checkNewDay() {
     currentDate = todayKey; // 「今日」を見ていたなら、新しい今日へ
   }
   showDate();
+  renderCalendar(); // カレンダーの「今日」の印も更新する
 }
 
 setInterval(checkNewDay, 60000);                // 1分ごとに確認
@@ -632,6 +704,7 @@ function showLogin() {
 }
 
 function showApp() {
+  showCalendar(false); // ログイン直後は、ホームのページから
   loginScreen.hidden = true;
   appScreen.hidden = false;
 }

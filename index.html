@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hibi Note</title>
-  <link rel="stylesheet" href="style.css?v=20261221b">
+  <link rel="stylesheet" href="style.css?v=20261221c">
 </head>
 <body>
 
@@ -47,11 +47,34 @@
     <div class="header-right">
       <span id="sync-status" class="sync-status"></span>
       <span id="user-email" class="user-email"></span>
+      <button type="button" id="calendar-button">カレンダー</button>
       <button type="button" id="logout-button">ログアウト</button>
     </div>
   </header>
 
-  <main>
+  <!-- ===== カレンダーのページ ===== -->
+  <section id="calendar-page" hidden>
+    <div class="calendar-box">
+      <div class="calendar-top">
+        <h2 id="calendar-title"></h2>
+        <div class="calendar-nav">
+          <button type="button" id="calendar-prev">◀ 前の月</button>
+          <button type="button" id="calendar-today">今月</button>
+          <button type="button" id="calendar-next">次の月 ▶</button>
+        </div>
+      </div>
+      <table class="calendar-table">
+        <thead>
+          <tr>
+            <th class="sun">日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class="sat">土</th>
+          </tr>
+        </thead>
+        <tbody id="calendar-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <main id="home-page">
 
     <!-- 日付の切り替え -->
     <nav>
@@ -114,8 +137,8 @@
   </div><!-- /app-screen -->
 
   <!-- 設定（SupabaseのURLとキー）→ Supabase本体 → アプリの動き、の順に読み込む -->
-  <script src="config.js?v=20261221b"></script>
+  <script src="config.js?v=20261221c"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js?v=20261221b"></script>
+  <script src="script.js?v=20261221c"></script>
 </body>
 </html>
