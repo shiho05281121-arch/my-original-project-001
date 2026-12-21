@@ -249,6 +249,12 @@ main li button:hover {
   font-size: 0.9rem;
 }
 
+/* 前の日から続く予定・ToDoの「（○月○日未完了）」 */
+.carried {
+  color: var(--text-sub);
+  font-size: 0.8rem;
+}
+
 /* 「まだ保存ボタンを押していません」の注意書き */
 .warning {
   margin-left: 12px;

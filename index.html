@@ -39,14 +39,14 @@
 
     <!-- 日付の切り替え -->
     <nav>
-      <button type="button">◀ 前の日</button>
-      <h2>2026年12月20日（日）</h2>
-      <button type="button">次の日 ▶</button>
+      <button type="button" id="prev-day">◀ 前の日</button>
+      <h2 id="current-date"></h2>
+      <button type="button" id="next-day">次の日 ▶</button>
     </nav>
 
     <!-- 今日の予定 -->
     <section id="schedule">
-      <h2>今日の予定</h2>
+      <h2 id="schedule-title">今日の予定</h2>
       <form id="schedule-form">
         <input type="text" id="schedule-input" placeholder="予定を入力">
         <button type="submit">追加</button>
@@ -76,7 +76,7 @@
 
     <!-- 今日の日記 -->
     <section id="diary">
-      <h2>今日の日記 <span id="diary-warning" class="warning"></span></h2>
+      <h2><span id="diary-title">今日の日記</span> <span id="diary-warning" class="warning"></span></h2>
       <textarea id="diary-input" rows="5" placeholder="今日はどんな一日でしたか？"></textarea>
       <button type="button" id="diary-save">保存</button>
       <button type="button" id="diary-edit">編集</button>
