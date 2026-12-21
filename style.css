@@ -112,6 +112,38 @@ button:hover {
   margin-top: 12px;
 }
 
+/* メール欄・パスワード欄のまとまり */
+#login-screen form > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* パスワードに使える文字の説明 */
+#login-screen .password-rule {
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  background: var(--green-bg);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+#login-screen #forgot-wrap {
+  margin: 12px 0 0;
+}
+
+/* 「パスワードを表示する」のチェック */
+#login-screen label.show-password {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
 /* ログイン画面のお知らせ（エラーなど） */
 .auth-message {
   min-height: 1.7em;

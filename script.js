@@ -592,13 +592,23 @@ scheduleMidnightCheck();
 const config = window.HIBI_CONFIG || {};
 const configured = Boolean(config.SUPABASE_URL && config.SUPABASE_ANON_KEY); // 設定が書かれているか
 const backendEnabled = configured && Boolean(window.supabase);                // 設定済みで、読み込みもできたか
-const client = backendEnabled ? window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY) : null;
+// flowType: "implicit" は、パスワード再設定のメールのリンクを開いたとき、
+// 「再設定のリンクから来た」ことを、アドレスの中の type=recovery で判別できるようにする設定
+const client = backendEnabled
+  ? window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY, { auth: { flowType: "implicit" } })
+  : null;
 
 const loginScreen = document.getElementById("login-screen");
 const appScreen = document.getElementById("app-screen");
 const authForm = document.getElementById("auth-form");
 const authSubmit = document.getElementById("auth-submit");
 const authToggle = document.getElementById("auth-toggle");
+const forgotLink = document.getElementById("forgot-link");
+const forgotWrap = document.getElementById("forgot-wrap");
+const authIntro = document.getElementById("auth-intro");
+const emailFields = document.getElementById("email-fields");
+const passwordFields = document.getElementById("password-fields");
+const passwordLabel = document.getElementById("password-label");
 const authMessage = document.getElementById("auth-message");
 const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
@@ -769,18 +779,77 @@ function resetToLogin() {
   userEmailEl.textContent = "";
   setSyncStatus("");
   passwordInput.value = "";
+  setAuthMode("login");
   showLogin();
 }
 
-// ログイン画面の「ログイン／新規登録」の切り替え
-let signupMode = false;
+// ===== パスワードの決まり =====
+//   ・6文字以上、72文字以内
+//   ・使える文字：半角の英数字と、記号は「-」（ハイフン）「_」（アンダーバー）「¥」だけ
+//     （「¥」は、キーボードによって「\」の形の文字として入力されることもあるため、どちらも使える）
+// ※ 決まりを確かめるのは、新規登録とパスワードの再設定のとき。
+//   ログインのときは確かめない（決まりを作る前に登録した人も、入れるように）
+function checkPassword(password) {
+  if (password.length < 6) {
+    return "パスワードは6文字以上にしてください。";
+  }
+  if (password.length > 72) {
+    return "パスワードは72文字以内にしてください。";
+  }
+  if (!/^[A-Za-z0-9_\-\\\u00A5]+$/.test(password)) {
+    return "パスワードに使えない文字が入っています。使えるのは、半角の英数字と、記号は「-」「_」「¥」だけです。";
+  }
+  return "";
+}
 
-function setSignupMode(on) {
-  signupMode = on;
-  authSubmit.textContent = on ? "新規登録" : "ログイン";
-  authToggle.textContent = on ? "ログインはこちら" : "はじめての方は新規登録";
-  passwordInput.autocomplete = on ? "new-password" : "current-password";
+// ===== ログイン画面の切り替え =====
+//   login    : ログイン
+//   signup   : 新規登録
+//   reset    : パスワードを忘れたとき（再設定のメールを送る）
+//   recovery : 再設定のメールのリンクから来たとき（新しいパスワードを決める）
+let authMode = "login";
+
+function setAuthMode(mode) {
+  authMode = mode;
   authMessage.textContent = "";
+
+  const needsEmail = mode !== "recovery";
+  const needsPassword = mode !== "reset";
+
+  emailFields.hidden = !needsEmail;
+  emailInput.required = needsEmail;
+  passwordFields.hidden = !needsPassword;
+  passwordInput.required = needsPassword;
+  passwordInput.autocomplete = (mode === "signup" || mode === "recovery") ? "new-password" : "current-password";
+  passwordLabel.textContent = mode === "recovery" ? "新しいパスワード（6文字以上）" : "パスワード（6文字以上）";
+
+  authSubmit.textContent = {
+    login: "ログイン",
+    signup: "新規登録",
+    reset: "再設定のメールを送る",
+    recovery: "パスワードを変更する"
+  }[mode];
+
+  authIntro.textContent = {
+    login: "毎日を、やさしく記録しよう。",
+    signup: "メールアドレスとパスワードで、登録します。",
+    reset: "登録したメールアドレスに、パスワードを再設定するためのメールを送ります。",
+    recovery: "新しいパスワードを決めてください。"
+  }[mode];
+
+  forgotWrap.hidden = mode !== "login";
+  authToggle.hidden = mode === "recovery";
+  authToggle.textContent = mode === "login" ? "はじめての方は新規登録" : "ログインに戻る";
+}
+
+// 再設定のメールのリンクから来たとき：新しいパスワードを決める画面を出す
+function enterRecovery() {
+  if (currentUser) {
+    resetToLogin(); // ログイン中の画面があれば、片付ける（セッションは残す）
+  }
+  appScreen.hidden = true;
+  loginScreen.hidden = false;
+  setAuthMode("recovery");
 }
 
 // エラーを、やさしい日本語にする
@@ -801,8 +870,20 @@ function authErrorMessage(error) {
   if (/valid email|invalid email|email address .* invalid/i.test(text)) {
     return "メールアドレスの形が正しくありません。";
   }
+  if (/only request this after/i.test(text)) {
+    return "続けて送ることはできません。1分ほど待ってから、もう一度どうぞ。";
+  }
   if (/rate limit|too many/i.test(text)) {
     return "短い時間に何度も試されました。しばらく待ってからもう一度どうぞ。";
+  }
+  if (/different from the old|same as the old/i.test(text)) {
+    return "いまのパスワードと同じです。違うパスワードにしてください。";
+  }
+  if (/session missing|session expired|token.*(expired|invalid)|expired|otp/i.test(text)) {
+    return "リンクの期限が切れているか、無効です。もう一度、再設定のメールを送ってください。";
+  }
+  if (/weak|pwned|easy to guess/i.test(text)) {
+    return "このパスワードは推測されやすいため、使えません。別のものにしてください。";
   }
   if (/failed to fetch|network/i.test(text)) {
     return "サーバーに接続できません。ネットワークを確認してください。";
@@ -810,10 +891,27 @@ function authErrorMessage(error) {
   return "うまくいきませんでした：" + text;
 }
 
+// 「パスワードを表示する」：入力した文字を目で確かめられるようにする（スマホでの打ち間違い対策）
+document.getElementById("show-password").addEventListener("change", function (event) {
+  passwordInput.type = event.target.checked ? "text" : "password";
+});
+
+// 「はじめての方は新規登録」／「ログインに戻る」
 authToggle.addEventListener("click", function (event) {
   event.preventDefault();
-  setSignupMode(!signupMode);
+  setAuthMode(authMode === "login" ? "signup" : "login");
 });
+
+// 「パスワードをお忘れの方はこちら」
+forgotLink.addEventListener("click", function (event) {
+  event.preventDefault();
+  setAuthMode("reset");
+});
+
+// 再設定のメールのリンクを開いたときに戻ってくる場所（このページ）
+function passwordResetRedirectUrl() {
+  return location.origin + location.pathname.replace(/index\.html$/, "");
+}
 
 authForm.addEventListener("submit", async function (event) {
   event.preventDefault();
@@ -824,11 +922,20 @@ authForm.addEventListener("submit", async function (event) {
   const email = emailInput.value.trim();
   const password = passwordInput.value;
 
+  // 新規登録・パスワードの変更のときは、パスワードの決まりを先に確かめる
+  if (authMode === "signup" || authMode === "recovery") {
+    const problem = checkPassword(password);
+    if (problem) {
+      authMessage.textContent = problem;
+      return;
+    }
+  }
+
   authSubmit.disabled = true;
   authMessage.textContent = "処理中…";
 
   try {
-    if (signupMode) {
+    if (authMode === "signup") {
       const result = await client.auth.signUp({ email: email, password: password });
       if (result.error) {
         authMessage.textContent = authErrorMessage(result.error);
@@ -837,8 +944,27 @@ authForm.addEventListener("submit", async function (event) {
         await onSignedIn(result.data.user);
       } else {
         // メールの確認が必要な設定のとき
-        setSignupMode(false);
+        setAuthMode("login");
         authMessage.textContent = "確認のメールを送りました。メールのリンクを開いてから、ログインしてください。";
+      }
+    } else if (authMode === "reset") {
+      // 再設定のメールを送る（登録がないメールアドレスでも、同じ表示にする）
+      const result = await client.auth.resetPasswordForEmail(email, { redirectTo: passwordResetRedirectUrl() });
+      if (result.error) {
+        authMessage.textContent = authErrorMessage(result.error);
+      } else {
+        setAuthMode("login");
+        authMessage.textContent = "登録されているメールアドレスなら、再設定のメールを送りました。メールのリンクを開いてください。届かないときは、迷惑メールのフォルダも確認してください。";
+      }
+    } else if (authMode === "recovery") {
+      // 新しいパスワードに変える
+      const result = await client.auth.updateUser({ password: password });
+      if (result.error) {
+        authMessage.textContent = authErrorMessage(result.error);
+      } else {
+        authMessage.textContent = "";
+        history.replaceState(null, "", location.pathname + location.search); // アドレスの中の再設定用の文字を消す
+        await onSignedIn(result.data.user);
       }
     } else {
       const result = await client.auth.signInWithPassword({ email: email, password: password });
@@ -899,10 +1025,16 @@ async function boot() {
     return;
   }
 
-  // ほかのタブなどでログアウトされたとき
+  // 再設定のメールのリンクから来たか（アドレスの中に type=recovery がある）
+  const fromResetLink = /type=recovery/.test(location.hash);
+
   client.auth.onAuthStateChange(function (event) {
     if (event === "SIGNED_OUT") {
+      // ほかのタブなどでログアウトされたとき
       resetToLogin();
+    } else if (event === "PASSWORD_RECOVERY") {
+      // 再設定のメールのリンクから来たとき
+      enterRecovery();
     }
   });
 
@@ -915,7 +1047,10 @@ async function boot() {
     session = null;
   }
 
-  if (session) {
+  if (fromResetLink) {
+    // 再設定のリンクから来たときは、ホーム画面ではなく、新しいパスワードの画面を出す
+    enterRecovery();
+  } else if (session) {
     await onSignedIn(session.user);
   } else {
     showLogin();

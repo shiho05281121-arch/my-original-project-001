@@ -11,19 +11,31 @@
   <!-- ===== ログイン・新規登録の画面（ログインしていないときだけ表示） ===== -->
   <section id="login-screen" hidden>
     <h1>Hibi Note</h1>
-    <p>毎日を、やさしく記録しよう。</p>
+    <p id="auth-intro">毎日を、やさしく記録しよう。</p>
 
     <form id="auth-form">
-      <label for="email">メールアドレス</label>
-      <input type="email" id="email" autocomplete="email" required placeholder="example@mail.com">
+      <div id="email-fields">
+        <label for="email">メールアドレス</label>
+        <input type="email" id="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email" required placeholder="example@mail.com">
+      </div>
 
-      <label for="password">パスワード（6文字以上）</label>
-      <input type="password" id="password" autocomplete="current-password" required minlength="6">
+      <div id="password-fields">
+        <label for="password" id="password-label">パスワード（6文字以上）</label>
+        <input type="password" id="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required minlength="6">
+        <label class="show-password">
+          <input type="checkbox" id="show-password"> パスワードを表示する
+        </label>
+        <p class="password-rule" id="password-rule">
+          パスワードに使える文字：半角の英数字と、記号は<br>
+          「-」（ハイフン）「_」（アンダーバー）「¥」のみ
+        </p>
+      </div>
 
       <button type="submit" id="auth-submit">ログイン</button>
     </form>
 
     <p id="auth-message" class="auth-message" role="alert"></p>
+    <p id="forgot-wrap"><a href="#" id="forgot-link">パスワードをお忘れの方はこちら</a></p>
     <p><a href="#" id="auth-toggle">はじめての方は新規登録</a></p>
   </section>
 
