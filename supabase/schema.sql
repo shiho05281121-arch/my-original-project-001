@@ -11,6 +11,12 @@ create table if not exists public.user_data (
 -- 「本人だけが見られる・書ける」ルール（RLS）を有効にする
 alter table public.user_data enable row level security;
 
+-- ログインしている人（authenticated）が、この表を使える権限を与える
+-- （ログインしていない人（anon）には、与えない）
+-- ※ 新しい Supabase では、この権限が自動では付かないことがあるため、明示しておく。
+--   使える行は、下の RLS のルールで「本人の行だけ」に絞られる。
+grant select, insert, update, delete on public.user_data to authenticated;
+
 -- すでに同じ名前のルールがあっても、やり直せるようにする
 drop policy if exists "own data: select" on public.user_data;
 drop policy if exists "own data: insert" on public.user_data;

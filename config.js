@@ -11,6 +11,7 @@
 //
 // 両方が空のままのときは、ログインなしで、このブラウザの中だけに保存して動きます。
 window.HIBI_CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: ""
+  SUPABASE_URL: "https://zroziylzbaloqthqlhtp.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_l8aZUHvZ3M0lBuJZQUw9GA_BsX8xfix"
 };
+
