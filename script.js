@@ -44,7 +44,11 @@ let currentDate = todayKey;            // 今、画面に出している日付
 
 // ===== 2. データの保存と読み込み =====
 
-const STORAGE_KEY = "hibi-note-data"; // ブラウザに保存するときの名前
+// ブラウザに保存するときの名前
+//   ログインなし（設定前）のとき : "hibi-note-data"
+//   ログインしているとき         : "hibi-note-data:ユーザーの目印"（ユーザーごとに分ける）
+const LEGACY_KEY = "hibi-note-data";
+let storageKey = LEGACY_KEY;
 
 // 1日ぶんの、空のデータ
 //   schedule     : 予定   [{ id, text, done, originId, carriedFrom }]
@@ -65,9 +69,11 @@ function isEmptyDay(day) {
 }
 
 // 保存されたデータを読み込む（なければ、空のデータから始める）
-function loadData() {
+//   rawData : 保存されていた文字（JSON）。ブラウザの保存場所から取り出したもの
+//   ※ 古い形（日付ごとに分ける前）のデータも、ここで今の形に直す
+function parseData(rawData) {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const saved = typeof rawData === "string" ? JSON.parse(rawData) : rawData;
 
     // 新しい形：日付ごとに分けて保存されている
     if (saved && saved.days && typeof saved.days === "object") {
@@ -97,14 +103,27 @@ function loadData() {
   return { days: {}, dropped: [] };
 }
 
-// 今のデータをブラウザに保存する（空の日は保存しない）
+// 今のデータを保存する（空の日は保存しない）
+//   ・このブラウザに保存する
+//   ・ログインしているときは、Supabase（サーバー）にも送る
 function saveData() {
   Object.keys(data.days).forEach(function (key) {
     if (isEmptyDay(data.days[key])) {
       delete data.days[key];
     }
   });
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  // ログイン前（設定済みなのにログインしていない間）は、どこにも保存しない
+  if (configured && !currentUser) {
+    return;
+  }
+  localStorage.setItem(storageKey, JSON.stringify(data));
+  scheduleRemoteSave();
+}
+
+// データの中身を、まるごと入れ替える（ログイン時や、ほかの端末の変更を取り込むとき）
+function setData(newData) {
+  data.days = newData.days;
+  data.dropped = newData.dropped;
 }
 
 // 行ごとの目印（id）を作る
@@ -113,7 +132,8 @@ function createId() {
 }
 
 // データ本体： { days: { "2026-12-21": 1日ぶんのデータ, ... }, dropped: [削除された予定・ToDoの目印, ...] }
-const data = loadData();
+// （中身は、ログイン後やページを開いたときに setData で入れる）
+const data = { days: {}, dropped: [] };
 
 // 予定・ToDo の「同じもの」を見分ける目印
 //   最初に入力した行の id が目印。翌日以降のコピーにも同じ目印（originId）を持たせる
@@ -561,7 +581,354 @@ function scheduleMidnightCheck() {
 }
 scheduleMidnightCheck();
 
-// ===== 9. 最初の表示 =====
-// ページを開いたとき、持ち越しをして、今日の日付で画面を描く
-carryOverUnfinished();
-showDate();
+// ===== 9. ログインと同期（Supabase） =====
+//
+// 考え方：
+//   ・ユーザーごとのデータ全体（data）を、Supabase の user_data テーブルに1行で預ける
+//   ・変更したら、少し待ってから（0.8秒）サーバーへ送る
+//   ・ほかの端末で変更されていたら、30秒ごと／タブに戻ったときに取り込む
+//   ・同時に2台で書き換えると、あとから送った方が勝つ（試作品の割り切り）
+
+const config = window.HIBI_CONFIG || {};
+const configured = Boolean(config.SUPABASE_URL && config.SUPABASE_ANON_KEY); // 設定が書かれているか
+const backendEnabled = configured && Boolean(window.supabase);                // 設定済みで、読み込みもできたか
+const client = backendEnabled ? window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY) : null;
+
+const loginScreen = document.getElementById("login-screen");
+const appScreen = document.getElementById("app-screen");
+const authForm = document.getElementById("auth-form");
+const authSubmit = document.getElementById("auth-submit");
+const authToggle = document.getElementById("auth-toggle");
+const authMessage = document.getElementById("auth-message");
+const emailInput = document.getElementById("email");
+const passwordInput = document.getElementById("password");
+const logoutButton = document.getElementById("logout-button");
+const userEmailEl = document.getElementById("user-email");
+const syncStatus = document.getElementById("sync-status");
+
+let currentUser = null; // ログイン中のユーザー（いなければ null）
+let remoteTimer = null; // サーバーへ送る予約
+let remoteDirty = false; // まだサーバーへ送っていない変更があるか
+let lastRemoteTime = 0; // サーバー側のデータの、最後の更新時刻（ミリ秒）
+let remoteBusy = false; // サーバーとやりとり中か
+
+function setSyncStatus(text) {
+  syncStatus.textContent = text;
+}
+
+function showLogin() {
+  appScreen.hidden = true;
+  loginScreen.hidden = false;
+}
+
+function showApp() {
+  loginScreen.hidden = true;
+  appScreen.hidden = false;
+}
+
+// --- サーバーへ送る ---
+
+// 変更のあと、少し待ってから送る（入力のたびに送らないため）
+function scheduleRemoteSave() {
+  if (!backendEnabled || !currentUser) {
+    return;
+  }
+  remoteDirty = true;
+  setSyncStatus("同期中…");
+  clearTimeout(remoteTimer);
+  remoteTimer = setTimeout(pushRemote, 800);
+}
+
+// 今のデータをサーバーへ送る（送れたら true）
+async function pushRemote() {
+  if (!backendEnabled || !currentUser || !remoteDirty || remoteBusy) {
+    return !remoteDirty;
+  }
+  clearTimeout(remoteTimer);
+  remoteBusy = true;
+  remoteDirty = false; // 送っている間にまた変更があれば、true に戻る
+
+  const sentAt = new Date();
+  let result;
+  try {
+    result = await client.from("user_data").upsert({
+      user_id: currentUser.id,
+      data: JSON.parse(JSON.stringify(data)), // この瞬間のデータのコピーを送る
+      updated_at: sentAt.toISOString()
+    });
+  } catch (error) {
+    result = { error: error };
+  }
+  remoteBusy = false;
+
+  if (result.error) {
+    remoteDirty = true;
+    setSyncStatus("同期できませんでした（あとでもう一度送ります）");
+    return false;
+  }
+
+  lastRemoteTime = sentAt.getTime();
+  if (remoteDirty) {
+    scheduleRemoteSave(); // 送っている間に、また変更があった
+  } else {
+    setSyncStatus("同期済み");
+  }
+  return true;
+}
+
+// --- サーバーから取り込む ---
+
+// ほかの端末で変更されていたら、取り込む
+async function pullRemote() {
+  if (!backendEnabled || !currentUser || remoteBusy) {
+    return;
+  }
+  if (remoteDirty) {
+    await pushRemote(); // 自分の変更が先
+    return;
+  }
+
+  remoteBusy = true;
+  let result;
+  try {
+    result = await client.from("user_data").select("data, updated_at").eq("user_id", currentUser.id).maybeSingle();
+  } catch (error) {
+    result = { error: error };
+  }
+  remoteBusy = false;
+
+  if (result.error || !result.data || remoteDirty || !currentUser) {
+    return;
+  }
+
+  const remoteTime = new Date(result.data.updated_at).getTime();
+  if (remoteTime > lastRemoteTime) {
+    setData(parseData(result.data.data));
+    lastRemoteTime = remoteTime;
+    localStorage.setItem(storageKey, JSON.stringify(data));
+    carryOverUnfinished();
+    showDate();
+    setSyncStatus("同期済み");
+  }
+}
+
+// --- ログイン・ログアウト ---
+
+// ログインできたときの処理：データを読み込んで、ホーム画面を出す
+async function onSignedIn(user) {
+  currentUser = user;
+  storageKey = LEGACY_KEY + ":" + user.id;
+  userEmailEl.textContent = user.email || "";
+  setSyncStatus("読み込み中…");
+
+  let result;
+  try {
+    result = await client.from("user_data").select("data, updated_at").eq("user_id", user.id).maybeSingle();
+  } catch (error) {
+    result = { error: error };
+  }
+
+  const cached = localStorage.getItem(storageKey);
+
+  if (result.error) {
+    // サーバーに届かない → このブラウザに残っているデータで始める
+    setData(parseData(cached));
+    setSyncStatus("サーバーに接続できません（このブラウザのデータを表示中）");
+  } else if (result.data) {
+    // サーバーにデータがある → それを使う
+    setData(parseData(result.data.data));
+    lastRemoteTime = new Date(result.data.updated_at).getTime();
+    localStorage.setItem(storageKey, JSON.stringify(data));
+    setSyncStatus("同期済み");
+  } else {
+    // 初めてのログイン → ログインなしで使っていたデータがあれば、引き継ぐ
+    const legacy = localStorage.getItem(LEGACY_KEY);
+    setData(parseData(cached || legacy));
+    if (!cached && legacy) {
+      localStorage.removeItem(LEGACY_KEY); // 引き継いだので、片付ける（別のアカウントに入らないように）
+    }
+    saveData(); // サーバーに、最初のデータを送る
+  }
+
+  showApp();
+  carryOverUnfinished();
+  showDate();
+}
+
+// ログアウトした状態の画面に戻す（何度呼んでもよい）
+function resetToLogin() {
+  if (!currentUser) {
+    return;
+  }
+  clearTimeout(remoteTimer);
+  currentUser = null;
+  remoteDirty = false;
+  lastRemoteTime = 0;
+  storageKey = LEGACY_KEY;
+  setData({ days: {}, dropped: [] }); // 前の人のデータを画面に残さない
+  userEmailEl.textContent = "";
+  setSyncStatus("");
+  passwordInput.value = "";
+  showLogin();
+}
+
+// ログイン画面の「ログイン／新規登録」の切り替え
+let signupMode = false;
+
+function setSignupMode(on) {
+  signupMode = on;
+  authSubmit.textContent = on ? "新規登録" : "ログイン";
+  authToggle.textContent = on ? "ログインはこちら" : "はじめての方は新規登録";
+  passwordInput.autocomplete = on ? "new-password" : "current-password";
+  authMessage.textContent = "";
+}
+
+// エラーを、やさしい日本語にする
+function authErrorMessage(error) {
+  const text = String((error && error.message) || error || "");
+  if (/invalid login credentials/i.test(text)) {
+    return "メールアドレスかパスワードが違います。";
+  }
+  if (/already registered|already been registered/i.test(text)) {
+    return "このメールアドレスは、すでに登録されています。ログインしてください。";
+  }
+  if (/email not confirmed/i.test(text)) {
+    return "メールの確認がまだです。届いたメールのリンクを開いてください。";
+  }
+  if (/password should be at least|at least 6/i.test(text)) {
+    return "パスワードは6文字以上にしてください。";
+  }
+  if (/valid email|invalid email|email address .* invalid/i.test(text)) {
+    return "メールアドレスの形が正しくありません。";
+  }
+  if (/rate limit|too many/i.test(text)) {
+    return "短い時間に何度も試されました。しばらく待ってからもう一度どうぞ。";
+  }
+  if (/failed to fetch|network/i.test(text)) {
+    return "サーバーに接続できません。ネットワークを確認してください。";
+  }
+  return "うまくいきませんでした：" + text;
+}
+
+authToggle.addEventListener("click", function (event) {
+  event.preventDefault();
+  setSignupMode(!signupMode);
+});
+
+authForm.addEventListener("submit", async function (event) {
+  event.preventDefault();
+  if (!backendEnabled) {
+    return;
+  }
+
+  const email = emailInput.value.trim();
+  const password = passwordInput.value;
+
+  authSubmit.disabled = true;
+  authMessage.textContent = "処理中…";
+
+  try {
+    if (signupMode) {
+      const result = await client.auth.signUp({ email: email, password: password });
+      if (result.error) {
+        authMessage.textContent = authErrorMessage(result.error);
+      } else if (result.data && result.data.session) {
+        authMessage.textContent = "";
+        await onSignedIn(result.data.user);
+      } else {
+        // メールの確認が必要な設定のとき
+        setSignupMode(false);
+        authMessage.textContent = "確認のメールを送りました。メールのリンクを開いてから、ログインしてください。";
+      }
+    } else {
+      const result = await client.auth.signInWithPassword({ email: email, password: password });
+      if (result.error) {
+        authMessage.textContent = authErrorMessage(result.error);
+      } else {
+        authMessage.textContent = "";
+        await onSignedIn(result.data.user);
+      }
+    }
+  } catch (error) {
+    authMessage.textContent = authErrorMessage(error);
+  }
+
+  authSubmit.disabled = false;
+});
+
+logoutButton.addEventListener("click", async function () {
+  logoutButton.disabled = true;
+  const cacheKey = storageKey;
+
+  // 送っていない変更があれば、先にサーバーへ送る
+  const sent = await pushRemote();
+
+  try {
+    await client.auth.signOut();
+  } catch (error) {
+    // サインアウトに失敗しても、画面はログイン前に戻す
+  }
+
+  // サーバーに預けられたなら、このブラウザの控えは消す（共用のパソコン対策）
+  if (sent) {
+    localStorage.removeItem(cacheKey);
+  }
+  resetToLogin();
+  logoutButton.disabled = false;
+});
+
+// ===== 10. 最初の表示 =====
+
+async function boot() {
+  if (!configured) {
+    // 設定がまだ → ログインなしで、このブラウザの中だけに保存して使う
+    setData(parseData(localStorage.getItem(LEGACY_KEY)));
+    logoutButton.hidden = true;
+    setSyncStatus("ログインなし（このブラウザだけに保存）");
+    showApp();
+    carryOverUnfinished();
+    showDate();
+    return;
+  }
+
+  if (!backendEnabled) {
+    // 設定はあるのに、Supabase を読み込めなかった
+    showLogin();
+    authSubmit.disabled = true;
+    authMessage.textContent = "Supabase を読み込めませんでした。ネットワークを確認して、ページを開き直してください。";
+    return;
+  }
+
+  // ほかのタブなどでログアウトされたとき
+  client.auth.onAuthStateChange(function (event) {
+    if (event === "SIGNED_OUT") {
+      resetToLogin();
+    }
+  });
+
+  // すでにログインしているか
+  let session = null;
+  try {
+    const result = await client.auth.getSession();
+    session = result.data && result.data.session;
+  } catch (error) {
+    session = null;
+  }
+
+  if (session) {
+    await onSignedIn(session.user);
+  } else {
+    showLogin();
+  }
+
+  // ほかの端末の変更を取り込む（30秒ごと／タブに戻ったとき）
+  setInterval(pullRemote, 30000);
+  window.addEventListener("focus", pullRemote);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) {
+      pullRemote();
+    }
+  });
+}
+
+boot();

@@ -8,31 +8,35 @@
 </head>
 <body>
 
-  <!-- ===== ログイン画面 ===== -->
-  <section id="login-screen">
+  <!-- ===== ログイン・新規登録の画面（ログインしていないときだけ表示） ===== -->
+  <section id="login-screen" hidden>
     <h1>Hibi Note</h1>
     <p>毎日を、やさしく記録しよう。</p>
 
-    <form>
+    <form id="auth-form">
       <label for="email">メールアドレス</label>
-      <input type="email" id="email" placeholder="example@mail.com">
+      <input type="email" id="email" autocomplete="email" required placeholder="example@mail.com">
 
-      <label for="password">パスワード</label>
-      <input type="password" id="password">
+      <label for="password">パスワード（6文字以上）</label>
+      <input type="password" id="password" autocomplete="current-password" required minlength="6">
 
-      <button type="submit">ログイン</button>
-      <button type="button">Googleでログイン</button>
+      <button type="submit" id="auth-submit">ログイン</button>
     </form>
 
-    <p><a href="#">はじめての方は新規登録</a></p>
+    <p id="auth-message" class="auth-message" role="alert"></p>
+    <p><a href="#" id="auth-toggle">はじめての方は新規登録</a></p>
   </section>
 
-  <hr>
+  <!-- ===== ホーム画面（ログイン後に表示） ===== -->
+  <div id="app-screen" hidden>
 
-  <!-- ===== ホーム画面（今日） ===== -->
   <header>
     <h1>Hibi Note</h1>
-    <button type="button">ログアウト</button>
+    <div class="header-right">
+      <span id="sync-status" class="sync-status"></span>
+      <span id="user-email" class="user-email"></span>
+      <button type="button" id="logout-button">ログアウト</button>
+    </div>
   </header>
 
   <main>
@@ -95,6 +99,11 @@
 
   </main>
 
+  </div><!-- /app-screen -->
+
+  <!-- 設定（SupabaseのURLとキー）→ Supabase本体 → アプリの動き、の順に読み込む -->
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="script.js"></script>
 </body>
 </html>
