@@ -553,6 +553,7 @@ document.getElementById("next-day").addEventListener("click", function () {
 //   ・日曜日始まり。上の「カレンダー」ボタンで、ホームと切り替える
 //   ・今日の日付は、淡い緑で囲む
 
+const PAGE_KEY = "hibi-note-page";
 const calendarPage = document.getElementById("calendar-page");
 const homePage = document.getElementById("home-page");
 const calendarButton = document.getElementById("calendar-button");
@@ -608,6 +609,8 @@ function showCalendar(show) {
   calendarPage.hidden = !show;
   homePage.hidden = show;
   calendarButton.textContent = show ? "ホーム" : "カレンダー";
+  // 今どちらのページを見ているか覚えておく（再読み込みしても、同じページに戻る）
+  sessionStorage.setItem(PAGE_KEY, show ? "calendar" : "home");
   if (show) {
     calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     renderCalendar();
@@ -714,7 +717,7 @@ function showLogin() {
 }
 
 function showApp() {
-  showCalendar(false); // ログイン直後は、ホームのページから
+  showCalendar(sessionStorage.getItem(PAGE_KEY) === "calendar"); // 再読み込みしたときは、見ていたページのまま
   loginScreen.hidden = true;
   appScreen.hidden = false;
 }
@@ -853,6 +856,7 @@ function resetToLogin() {
   if (!currentUser) {
     return;
   }
+  sessionStorage.removeItem(PAGE_KEY); // 次にログインしたときは、ホームから
   clearTimeout(remoteTimer);
   currentUser = null;
   remoteDirty = false;

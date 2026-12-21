@@ -432,7 +432,8 @@ input[type="checkbox"] {
 .calendar-table td {
   height: 72px;
   vertical-align: top;
-  padding: 6px 0;
+  text-align: left; /* 日付はマスの左上 */
+  padding: 6px;
 }
 
 .calendar-table .sun { color: #d93025; } /* 日：赤 */
@@ -447,6 +448,7 @@ input[type="checkbox"] {
   padding: 0;
   border: 1px solid transparent;
   border-radius: 50%; /* 正円 */
+  text-align: center; /* 数字は丸の真ん中 */
 }
 
 /* 今日：淡い緑の背景で囲む */
