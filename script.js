@@ -1,68 +1,208 @@
-// ===== 追加・完了・削除ができる一覧（予定とToDoで共通） =====
+// =====================================================
+// Hibi Note の動き
 //
-// 「予定」と「ToDo」は動きが同じなので、同じ仕組みを使い回します。
-// 引数には、HTMLに付けた id（名前）を渡します。
-//   formId     : 入力フォーム
-//   inputId    : 入力欄
-//   listId     : 未完了の一覧
-//   doneListId : 完了済の一覧
-function setupChecklist(formId, inputId, listId, doneListId) {
-  // 1. HTMLの部品を名前で探して、変数に入れる
-  const form = document.getElementById(formId);
-  const input = document.getElementById(inputId);
-  const list = document.getElementById(listId);
-  const doneList = document.getElementById(doneListId);
+// 考え方：
+//   ① データ（予定・ToDo・達成記録）を、ひとつの入れ物 "data" に持つ
+//   ② データが変わったら、ブラウザに保存する（localStorage）
+//   ③ 保存したあと、画面を "data" の中身で描き直す（renderAll）
+// 画面を直接いじるのではなく、データを変えて描き直す方式です。
+// =====================================================
 
-  // 2. 「追加」ボタンが押されたとき（フォームが送信されたとき）の動き
-  form.addEventListener("submit", function (event) {
-    // フォームの標準動作（ページの再読み込み）を止める
-    event.preventDefault();
+// ===== 1. データの保存と読み込み =====
 
-    // 入力された文字を取り出す（前後の空白は取り除く）
-    const text = input.value.trim();
+const STORAGE_KEY = "hibi-note-data"; // ブラウザに保存するときの名前
 
-    // 何も入力されていなければ、何もしない
-    if (text === "") {
-      return;
+// 保存されたデータを読み込む（なければ、空のデータから始める）
+function loadData() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && Array.isArray(saved.schedule) && Array.isArray(saved.todo) && Array.isArray(saved.achievements)) {
+      return saved;
     }
+  } catch (error) {
+    // 保存データが壊れていた場合は、空から始める
+  }
+  return { schedule: [], todo: [], achievements: [] };
+}
 
-    // 3. 新しい行（li）を作って、未完了の一覧に足す
-    const item = document.createElement("li");
+// 今のデータをブラウザに保存する
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
 
-    // チェックボックス：チェックすると完了済へ、外すと未完了へ移動する
+// 行ごとの目印（id）を作る
+function createId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+// データ本体
+//   schedule     : 予定   [{ id, text, done }]
+//   todo         : ToDo   [{ id, text, done }]
+//   achievements : 手動で書いた達成記録 [{ id, text }]
+const data = loadData();
+
+// ===== 2. HTMLの部品 =====
+
+const scheduleList = document.getElementById("schedule-list");
+const scheduleDoneList = document.getElementById("schedule-done-list");
+const todoList = document.getElementById("todo-list");
+const todoDoneList = document.getElementById("todo-done-list");
+const achievementList = document.getElementById("achievement-list");
+
+// ===== 3. 画面を描く =====
+
+// 予定／ToDo の一覧を描く
+//   key : "schedule" か "todo"
+function renderChecklist(key, listEl, doneListEl) {
+  listEl.replaceChildren();
+  doneListEl.replaceChildren();
+
+  data[key].forEach(function (item) {
+    const li = document.createElement("li");
+
+    // チェックボックス：チェックすると完了済へ、外すと未完了へ
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
+    checkbox.checked = item.done;
     checkbox.addEventListener("change", function () {
-      if (checkbox.checked) {
-        doneList.appendChild(item); // 完了済の一覧へ移す
-      } else {
-        list.appendChild(item);     // 未完了の一覧へ戻す
-      }
+      item.done = checkbox.checked;
+      saveData();
+      renderAll();
     });
 
     // 文字
     const label = document.createElement("span");
-    label.textContent = text;
+    label.textContent = item.text;
 
-    // 削除ボタン：押されたら、この行を一覧から取り除く
+    // 削除ボタン
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.textContent = "削除";
     deleteButton.addEventListener("click", function () {
-      item.remove();
+      data[key] = data[key].filter(function (other) {
+        return other.id !== item.id;
+      });
+      saveData();
+      renderAll();
     });
 
-    item.appendChild(checkbox);
-    item.appendChild(label);
-    item.appendChild(deleteButton);
-    list.appendChild(item);
+    li.appendChild(checkbox);
+    li.appendChild(label);
+    li.appendChild(deleteButton);
 
-    // 4. 入力欄を空にして、続けて入力できるようにする
+    // 完了していれば「完了済」、していなければ「未完了」の一覧へ
+    (item.done ? doneListEl : listEl).appendChild(li);
+  });
+}
+
+// 達成記録を描く
+//   ・完了した ToDo／予定 → 自動で載る。「元に戻す」ボタン付き
+//   ・手動で書いたもの     → 「削除」ボタン付き
+function renderAchievements() {
+  achievementList.replaceChildren();
+
+  // 完了した ToDo／予定
+  [["todo", "ToDo"], ["schedule", "予定"]].forEach(function (pair) {
+    const key = pair[0];
+    const sourceName = pair[1];
+
+    data[key].forEach(function (item) {
+      if (!item.done) {
+        return;
+      }
+
+      const li = document.createElement("li");
+
+      const label = document.createElement("span");
+      label.textContent = item.text + "（" + sourceName + "から）";
+
+      // 「元に戻す」：完了を取り消して、未完了に戻す
+      const undoButton = document.createElement("button");
+      undoButton.type = "button";
+      undoButton.textContent = "元に戻す";
+      undoButton.addEventListener("click", function () {
+        item.done = false;
+        saveData();
+        renderAll();
+      });
+
+      li.appendChild(label);
+      li.appendChild(undoButton);
+      achievementList.appendChild(li);
+    });
+  });
+
+  // 手動で書いた達成記録
+  data.achievements.forEach(function (item) {
+    const li = document.createElement("li");
+
+    const label = document.createElement("span");
+    label.textContent = item.text;
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "削除";
+    deleteButton.addEventListener("click", function () {
+      data.achievements = data.achievements.filter(function (other) {
+        return other.id !== item.id;
+      });
+      saveData();
+      renderAll();
+    });
+
+    li.appendChild(label);
+    li.appendChild(deleteButton);
+    achievementList.appendChild(li);
+  });
+}
+
+// 画面全体を、今のデータで描き直す
+function renderAll() {
+  renderChecklist("schedule", scheduleList, scheduleDoneList);
+  renderChecklist("todo", todoList, todoDoneList);
+  renderAchievements();
+}
+
+// ===== 4. 追加フォーム =====
+
+// 入力フォームの共通の動き
+//   onAdd : 入力された文字を受け取って、データに足す処理
+function setupForm(formId, inputId, onAdd) {
+  const form = document.getElementById(formId);
+  const input = document.getElementById(inputId);
+
+  form.addEventListener("submit", function (event) {
+    // フォームの標準動作（ページの再読み込み）を止める
+    event.preventDefault();
+
+    // 前後の空白は取り除く。何も入力されていなければ、何もしない
+    const text = input.value.trim();
+    if (text === "") {
+      return;
+    }
+
+    onAdd(text);
+    saveData();
+    renderAll();
+
+    // 入力欄を空にして、続けて入力できるようにする
     input.value = "";
     input.focus();
   });
 }
 
-// ===== 実際に動かす =====
-setupChecklist("schedule-form", "schedule-input", "schedule-list", "schedule-done-list"); // 今日の予定
-setupChecklist("todo-form", "todo-input", "todo-list", "todo-done-list");                 // ToDoリスト
+setupForm("schedule-form", "schedule-input", function (text) {
+  data.schedule.push({ id: createId(), text: text, done: false });
+});
+
+setupForm("todo-form", "todo-input", function (text) {
+  data.todo.push({ id: createId(), text: text, done: false });
+});
+
+setupForm("achievement-form", "achievement-input", function (text) {
+  data.achievements.push({ id: createId(), text: text });
+});
+
+// ===== 5. 最初の表示 =====
+// ページを開いたとき、保存されているデータで画面を描く
+renderAll();
