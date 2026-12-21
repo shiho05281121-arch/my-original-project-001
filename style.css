@@ -440,9 +440,13 @@ input[type="checkbox"] {
 
 .calendar-table .day-number {
   display: inline-block;
-  min-width: 2em;
-  padding: 2px 4px;
-  border-radius: 6px;
+  box-sizing: border-box;
+  width: 2.2em;
+  height: 2.2em;
+  line-height: calc(2.2em - 2px); /* 枠の分を引いて、数字を真ん中に */
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%; /* 正円 */
 }
 
 /* 今日：淡い緑の背景で囲む */
@@ -450,3 +454,7 @@ input[type="checkbox"] {
   background: var(--green-light);
   border: 1px solid var(--green-main);
 }
+
+/* 日付のマス：タップできる */
+.calendar-table td.has-date { cursor: pointer; }
+.calendar-table td.has-date:hover { background: var(--green-bg); }

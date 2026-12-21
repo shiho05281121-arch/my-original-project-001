@@ -587,6 +587,16 @@ function renderCalendar() {
         span.className = "day-number";
         span.textContent = dayNumber;
         td.appendChild(span);
+
+        // 日付をタップしたら、その日のホームへ移動する
+        td.classList.add("has-date");
+        const key = toDateKey(new Date(year, month, dayNumber));
+        td.addEventListener("click", function () {
+          currentDate = key;
+          showCalendar(false);
+          showDate();
+          window.scrollTo(0, 0);
+        });
       }
       tr.appendChild(td);
     }
