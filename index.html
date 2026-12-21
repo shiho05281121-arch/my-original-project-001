@@ -76,9 +76,11 @@
 
     <!-- 今日の日記 -->
     <section id="diary">
-      <h2>今日の日記</h2>
-      <textarea rows="5" placeholder="今日はどんな一日でしたか？"></textarea>
-      <button type="button">保存</button>
+      <h2>今日の日記 <span id="diary-warning" class="warning"></span></h2>
+      <textarea id="diary-input" rows="5" placeholder="今日はどんな一日でしたか？"></textarea>
+      <button type="button" id="diary-save">保存</button>
+      <button type="button" id="diary-edit">編集</button>
+      <span id="diary-message" class="message"></span>
     </section>
 
     <!-- 達成記録 -->

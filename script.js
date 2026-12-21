@@ -17,12 +17,20 @@ function loadData() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (saved && Array.isArray(saved.schedule) && Array.isArray(saved.todo) && Array.isArray(saved.achievements)) {
+      // 日記を足す前に保存したデータには diary がないので、空の文字を入れておく
+      if (typeof saved.diary !== "string") {
+        saved.diary = "";
+      }
+      // 一時保存（下書き）がないデータには、空（null）を入れておく
+      if (typeof saved.diaryDraft !== "string") {
+        saved.diaryDraft = null;
+      }
       return saved;
     }
   } catch (error) {
     // 保存データが壊れていた場合は、空から始める
   }
-  return { schedule: [], todo: [], achievements: [] };
+  return { schedule: [], todo: [], achievements: [], diary: "", diaryDraft: null };
 }
 
 // 今のデータをブラウザに保存する
@@ -39,6 +47,8 @@ function createId() {
 //   schedule     : 予定   [{ id, text, done }]
 //   todo         : ToDo   [{ id, text, done }]
 //   achievements : 手動で書いた達成記録 [{ id, text }]
+//   diary        : 日記の本文（「保存」を押した文字）
+//   diaryDraft   : 日記の一時保存（書いている途中の文字。なければ null）
 const data = loadData();
 
 // ===== 2. HTMLの部品 =====
@@ -203,6 +213,65 @@ setupForm("achievement-form", "achievement-input", function (text) {
   data.achievements.push({ id: createId(), text: text });
 });
 
-// ===== 5. 最初の表示 =====
+// ===== 5. 日記 =====
+
+const diaryInput = document.getElementById("diary-input");
+const diarySaveButton = document.getElementById("diary-save");
+const diaryEditButton = document.getElementById("diary-edit");
+const diaryMessage = document.getElementById("diary-message");
+const diaryWarning = document.getElementById("diary-warning");
+
+// 日記の状態
+//   編集中   : 入力できる。「保存」が押せる
+//   編集中でない : 入力できない（読むだけ）。「編集」が押せる
+function setDiaryEditing(editing) {
+  diaryInput.readOnly = !editing;
+  diaryInput.tabIndex = editing ? 0 : -1; // 読むだけのときは、Tabキーでも入力欄に入れない
+  diarySaveButton.disabled = !editing;
+  diaryEditButton.disabled = editing;
+}
+
+// --- ページを開いたときの表示 ---
+if (data.diaryDraft !== null && data.diaryDraft !== data.diary) {
+  // 前回「保存」を押さずに閉じた → 一時保存した文章を戻して、編集中にする
+  diaryInput.value = data.diaryDraft;
+  diaryWarning.textContent = "まだ保存ボタンを押していません";
+  setDiaryEditing(true);
+} else {
+  // 保存済みの日記を表示する
+  diaryInput.value = data.diary;
+  // 何も保存していないときは、すぐ書き始められるようにする
+  setDiaryEditing(data.diary === "");
+}
+
+// --- 入力するたびに、一時保存する ---
+diaryInput.addEventListener("input", function () {
+  data.diaryDraft = diaryInput.value;
+  saveData();
+});
+
+// --- 「編集」ボタン：入力できるようにする ---
+diaryEditButton.addEventListener("click", function () {
+  setDiaryEditing(true);
+  diaryInput.focus();
+});
+
+// --- 「保存」ボタン ---
+diarySaveButton.addEventListener("click", function () {
+  data.diary = diaryInput.value;
+  data.diaryDraft = null; // 保存したので、一時保存は不要
+  saveData();
+
+  diaryWarning.textContent = "";  // 注意書きを消す
+  setDiaryEditing(false);         // 入力できない状態に戻す
+
+  // 「保存しました」を5秒だけ表示する
+  diaryMessage.textContent = "保存しました";
+  setTimeout(function () {
+    diaryMessage.textContent = "";
+  }, 5000);
+});
+
+// ===== 6. 最初の表示 =====
 // ページを開いたとき、保存されているデータで画面を描く
 renderAll();
