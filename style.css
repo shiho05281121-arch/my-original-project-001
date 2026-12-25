@@ -333,7 +333,7 @@ main li button:hover {
 
 /* 前の日から続く予定・ToDoの「（○月○日未完了）」 */
 .carried {
-  color: var(--text-sub);
+  color: #d93025; /* 赤 */
   font-size: 0.8rem;
 }
 
@@ -634,13 +634,24 @@ main .card-head button.list-link:hover {
 }
 
 .list-group li {
-  padding: 6px 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px;
   border-bottom: 1px solid var(--line);
 }
 
-.list-group li.done {
+.list-group .item-text.done {
   color: var(--text-sub);
   text-decoration: line-through;
+}
+
+/* 一覧の「未完了」（赤文字） */
+.pending {
+  color: #d93025;
+  font-size: 0.8rem;
+  font-weight: bold;
+  white-space: nowrap;
 }
 
 /* 日付の見出し：タップすると、その日のホームへ */
