@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hibi Note</title>
-  <link rel="stylesheet" href="style.css?v=20261227q">
+  <link rel="stylesheet" href="style.css?v=20261227r">
 </head>
 <body>
 
@@ -24,6 +24,9 @@
         <input type="password" id="password" readonly autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required minlength="6">
         <label class="show-password">
           <input type="checkbox" id="show-password"> パスワードを表示する
+        </label>
+        <label class="show-password" id="remember-wrap">
+          <input type="checkbox" id="remember-me"> ログインしたままにする
         </label>
         <p class="password-rule" id="password-rule">
           パスワードに使える文字：半角の英数字と、記号は<br>
@@ -229,8 +232,8 @@
   </div><!-- /app-screen -->
 
   <!-- 設定（SupabaseのURLとキー）→ Supabase本体 → アプリの動き、の順に読み込む -->
-  <script src="config.js?v=20261227q"></script>
+  <script src="config.js?v=20261227r"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js?v=20261227q"></script>
+  <script src="script.js?v=20261227r"></script>
 </body>
 </html>

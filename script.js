@@ -1325,6 +1325,37 @@ scheduleMidnightCheck();
 const config = window.HIBI_CONFIG || {};
 const configured = Boolean(config.SUPABASE_URL && config.SUPABASE_ANON_KEY); // 設定が書かれているか
 const backendEnabled = configured && Boolean(window.supabase);                // 設定済みで、読み込みもできたか
+const LAST_USER_KEY = "hibi-note-user"; // この端末で最後にログインしたアカウントの目印
+
+// ----- 「ログインしたままにする」 -----
+//   チェックあり：ブラウザを閉じても、ログインしたまま
+//   チェックなし：ブラウザを閉じたら、次に開いたときはログインし直し
+//   「ブラウザを閉じた」は、閉じると消える目印（セッションCookie）がなくなったことで判断する
+//   （目印はタブどうしで共通なので、別のタブで開いても、ログインしたまま）
+const REMEMBER_KEY = "hibi-note-remember"; // "no" なら、ブラウザを閉じたらログアウト
+const SESSION_COOKIE = "hibi-note-session";
+
+function markBrowserSession() {
+  document.cookie = SESSION_COOKIE + "=1; path=/; SameSite=Lax";
+}
+
+// チェックなしでログインしたあと、ブラウザを閉じていたら、この端末のログイン情報と控えを消す
+//   （Supabase がログイン情報を読み込む前に実行する。ネットにつながらなくても消せる）
+function forgetClosedSession() {
+  const stillOpen = document.cookie.split("; ").indexOf(SESSION_COOKIE + "=1") !== -1;
+  if (!configured || stillOpen || localStorage.getItem(REMEMBER_KEY) !== "no") {
+    return;
+  }
+  const projectId = new URL(config.SUPABASE_URL).hostname.split(".")[0];
+  localStorage.removeItem("sb-" + projectId + "-auth-token");
+  const lastUser = localStorage.getItem(LAST_USER_KEY);
+  if (lastUser) {
+    localStorage.removeItem(LEGACY_KEY + ":" + lastUser);
+    localStorage.removeItem(LAST_USER_KEY);
+  }
+}
+forgetClosedSession();
+
 // flowType: "implicit" は、パスワード再設定のメールのリンクを開いたとき、
 // 「再設定のリンクから来た」ことを、アドレスの中の type=recovery で判別できるようにする設定
 const client = backendEnabled
@@ -1345,6 +1376,8 @@ const passwordLabel = document.getElementById("password-label");
 const authMessage = document.getElementById("auth-message");
 const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
+const rememberWrap = document.getElementById("remember-wrap");
+const rememberInput = document.getElementById("remember-me");
 const logoutButton = document.getElementById("logout-button");
 const userEmailEl = document.getElementById("user-email");
 const syncStatus = document.getElementById("sync-status");
@@ -1467,6 +1500,7 @@ async function pullRemote() {
 // ログインできたときの処理：データを読み込んで、ホーム画面を出す
 async function onSignedIn(user) {
   currentUser = user;
+  markBrowserSession(); // このブラウザを閉じるまでの目印
   localStorage.setItem(LAST_USER_KEY, user.id); // あとで、退会済みかを確かめられるように覚えておく
   storageKey = LEGACY_KEY + ":" + user.id;
   userEmailEl.textContent = user.email || "";
@@ -1526,7 +1560,6 @@ function resetToLogin() {
 }
 
 // ----- ほかの端末で退会していたとき -----
-const LAST_USER_KEY = "hibi-note-user"; // この端末で最後にログインしたアカウントの目印
 
 // そのアカウントが退会済みなら、この端末の控えを消して、ログイン画面に戻す（戻したら true）
 //   サーバーが「ない」とはっきり答えたときだけ。つながらないときは、何もしない
@@ -1617,6 +1650,7 @@ function setAuthMode(mode) {
     recovery: "新しいパスワードを決めてください。"
   }[mode];
 
+  rememberWrap.hidden = mode !== "login" && mode !== "signup";
   forgotWrap.hidden = mode !== "login";
   authToggle.hidden = mode === "recovery";
   authToggle.textContent = mode === "login" ? "はじめての方は新規登録" : "ログインに戻る";
@@ -1683,6 +1717,7 @@ function unlockAuthInputs() {
 function clearAuthInputs() {
   emailInput.value = "";
   passwordInput.value = "";
+  rememberInput.checked = false;
   emailInput.readOnly = true;
   passwordInput.readOnly = true;
 }
@@ -1737,6 +1772,12 @@ authForm.addEventListener("submit", async function (event) {
   authSubmit.disabled = true;
   authMessage.classList.remove("withdrawn");
   authMessage.textContent = "処理中…";
+
+  // 「ログインしたままにする」の選択を覚える（ログイン・新規登録のとき）
+  if (authMode === "login" || authMode === "signup") {
+    localStorage.setItem(REMEMBER_KEY, rememberInput.checked ? "yes" : "no");
+    markBrowserSession();
+  }
 
   try {
     if (authMode === "signup") {

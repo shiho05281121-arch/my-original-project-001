@@ -135,6 +135,10 @@ button:hover {
 }
 
 /* 「パスワードを表示する」のチェック */
+#login-screen label.show-password[hidden] {
+  display: none;
+}
+
 #login-screen label.show-password {
   display: flex;
   align-items: center;
