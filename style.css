@@ -230,9 +230,10 @@ header button:hover {
   background: var(--green-light);
 }
 
-/* 「ホーム」「カレンダー」：アイコンと文字を横に並べる */
+/* 「ホーム」「カレンダー」「設定」：アイコンと文字を横に並べる */
 #home-button,
-#calendar-button {
+#calendar-button,
+#settings-button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -620,9 +621,10 @@ input[type="checkbox"] {
     font-size: 0.8rem;
   }
 
-  /* スマホは、「ホーム」「カレンダー」をアイコンだけにする */
+  /* スマホは、「ホーム」「カレンダー」「設定」をアイコンだけにする */
   #home-button,
-  #calendar-button {
+  #calendar-button,
+  #settings-button {
     min-width: 44px; /* 指で押しやすい大きさ */
     min-height: 36px;
   }
@@ -1003,7 +1005,7 @@ button.day-heading:hover {
   color: var(--text-sub);
 }
 
-/* 狭いスマホ：上のボタン4つが収まるように詰める */
+/* 狭いスマホ：上のボタン5つが収まるように詰める */
 @media (max-width: 400px) {
   header {
     padding: 8px;
@@ -1025,8 +1027,18 @@ button.day-heading:hover {
   }
 
   #home-button,
-  #calendar-button {
+  #calendar-button,
+  #settings-button {
     min-width: 40px;
+  }
+}
+
+/* いちばん狭いスマホ：アイコンのボタンを、少し細くする */
+@media (max-width: 360px) {
+  #home-button,
+  #calendar-button,
+  #settings-button {
+    min-width: 34px;
   }
 }
 

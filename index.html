@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hibi Note</title>
-  <link rel="stylesheet" href="style.css?v=20261227o">
+  <link rel="stylesheet" href="style.css?v=20261227p">
 </head>
 <body>
 
@@ -58,6 +58,10 @@
           <svg class="header-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
           <span class="header-label">カレンダー</span>
         </button>
+        <button type="button" id="settings-button">
+          <svg class="header-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="header-label">設定</span>
+        </button>
         <button type="button" id="logout-button">ログアウト</button>
         <button type="button" id="withdraw-button">退会</button>
       </div>
@@ -93,6 +97,11 @@
         <li><span class="mark mark-pending" role="img" aria-label="濃い赤のマーク"></span>未完了のタスクがあります。</li>
       </ul>
     </div>
+  </section>
+
+  <!-- ===== 設定のページ（中身はこれから） ===== -->
+  <section id="settings-page" class="list-page" hidden>
+    <h2>設定</h2>
   </section>
 
   <!-- ===== 一覧のページ（予定・ToDo・日記） ===== -->
@@ -220,8 +229,8 @@
   </div><!-- /app-screen -->
 
   <!-- 設定（SupabaseのURLとキー）→ Supabase本体 → アプリの動き、の順に読み込む -->
-  <script src="config.js?v=20261227o"></script>
+  <script src="config.js?v=20261227p"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js?v=20261227o"></script>
+  <script src="script.js?v=20261227p"></script>
 </body>
 </html>

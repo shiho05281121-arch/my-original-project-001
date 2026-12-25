@@ -893,11 +893,13 @@ document.getElementById("next-day").addEventListener("click", function () {
 const PAGE_KEY = "hibi-note-page";
 const calendarButton = document.getElementById("calendar-button");
 const homeButton = document.getElementById("home-button");
+const settingsButton = document.getElementById("settings-button");
 
 // ページの一覧：名前 → 画面の部品（一度に見えるのは、このうち1つだけ）
 const pages = {
   "home": document.getElementById("home-page"),
   "calendar": document.getElementById("calendar-page"),
+  "settings": document.getElementById("settings-page"),
   "schedule-list": document.getElementById("schedule-list-page"),
   "todo-list": document.getElementById("todo-list-page"),
   "diary-list": document.getElementById("diary-list-page"),
@@ -1008,7 +1010,7 @@ function renderCalendar() {
   }
 }
 
-// ページを切り替える（home / calendar / schedule-list / todo-list / diary-list）
+// ページを切り替える（home / calendar / settings / schedule-list / todo-list / diary-list）
 //   options.noHistory : 「戻る」「進む」の履歴には足さない（履歴から戻ってきたときに使う）
 //   options.replace   : 履歴を足さず、今の履歴を書き換える（最初の表示のときに使う）
 function showPage(name, options) {
@@ -1023,6 +1025,7 @@ function showPage(name, options) {
   // 今いるページのボタンに印を付ける
   homeButton.classList.toggle("current", name === "home");
   calendarButton.classList.toggle("current", name === "calendar");
+  settingsButton.classList.toggle("current", name === "settings");
   // 今どのページを見ているか覚えておく（再読み込みしても、同じページに戻る）
   sessionStorage.setItem(PAGE_KEY, name);
   if (name === "calendar") {
@@ -1073,6 +1076,9 @@ homeButton.addEventListener("click", function () {
 });
 calendarButton.addEventListener("click", function () {
   showPage("calendar");
+});
+settingsButton.addEventListener("click", function () {
+  showPage("settings");
 });
 // ホームの「一覧」ボタン
 document.querySelectorAll(".list-link").forEach(function (button) {
