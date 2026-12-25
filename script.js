@@ -141,6 +141,56 @@ function originOf(item) {
   return item.originId || item.id;
 }
 
+// 同じ予定・ToDo（originId が同じもの）を、すべての日でまとめて、完了／未完了にする
+//   ・過去の日に入力して持ち越してきたコピーも、元の行も、同時に切り替える
+//   ・doneOn : 完了にした日。達成記録は、この日にだけ載せる
+function setDoneForOrigin(origin, done, doneKey) {
+  Object.keys(data.days).forEach(function (key) {
+    ["schedule", "todo"].forEach(function (listName) {
+      data.days[key][listName].forEach(function (item) {
+        if (originOf(item) === origin) {
+          item.done = done;
+          if (done) {
+            item.doneOn = doneKey;
+          } else {
+            delete item.doneOn;
+          }
+        }
+      });
+    });
+  });
+}
+
+// どこかの日で完了しているのに、ほかの日では未完了のまま、というものがあれば、そろえる
+//   （これまでのデータや、ほかの端末から来たデータの整理用）。何か直したら true
+function syncCompletion() {
+  const lastDone = {};
+  Object.keys(data.days).sort().forEach(function (key) {
+    ["schedule", "todo"].forEach(function (listName) {
+      data.days[key][listName].forEach(function (item) {
+        if (item.done) {
+          lastDone[originOf(item)] = item.doneOn || key;
+        }
+      });
+    });
+  });
+
+  let changed = false;
+  Object.keys(data.days).forEach(function (key) {
+    ["schedule", "todo"].forEach(function (listName) {
+      data.days[key][listName].forEach(function (item) {
+        const doneKey = lastDone[originOf(item)];
+        if (!item.done && doneKey) {
+          item.done = true;
+          item.doneOn = doneKey;
+          changed = true;
+        }
+      });
+    });
+  });
+  return changed;
+}
+
 // 未完了の予定・ToDo を、1日ごとに次の日へ持ち越す（やり残し防止）
 //   ・前の日が未完了なら、次の日の未完了にも同じものを出す（コピー）
 //   ・次の日も未完了なら、さらにその次の日へ。これを1日ずつ繰り返す
@@ -158,7 +208,7 @@ function carryOverUnfinished() {
   // どの日まで作るか：今日まで（明日以降は、その日になってから）
   const limit = todayKey;
 
-  let changed = false;
+  let changed = syncCompletion();
   let key = keys[0]; // いちばん古い日から、1日ずつ見ていく
 
   while (key < limit) {
@@ -283,7 +333,8 @@ function renderChecklist(key, listEl, doneListEl) {
     checkbox.type = "checkbox";
     checkbox.checked = item.done;
     checkbox.addEventListener("change", function () {
-      item.done = checkbox.checked;
+      // 同じ予定・ToDoは、ほかの日（過去の日を含む）でも、まとめて切り替える
+      setDoneForOrigin(originOf(item), checkbox.checked, currentDate);
       saveData();
       renderAll();
     });
@@ -339,7 +390,8 @@ function renderAchievements() {
     const sourceName = pair[1];
 
     day[key].forEach(function (item) {
-      if (!item.done) {
+      // 完了していて、完了にした日のものだけ載せる（過去の日のコピーには載せない）
+      if (!item.done || (item.doneOn && item.doneOn !== currentDate)) {
         return;
       }
 
@@ -353,7 +405,7 @@ function renderAchievements() {
       undoButton.type = "button";
       undoButton.textContent = "元に戻す";
       undoButton.addEventListener("click", function () {
-        item.done = false;
+        setDoneForOrigin(originOf(item), false);
         saveData();
         renderAll();
       });
@@ -570,25 +622,14 @@ const calendarBody = document.getElementById("calendar-body");
 // 今、カレンダーに出している月（その月の1日）
 let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
-// どの日であれ、完了したもの・削除したものの目印を集める（「もう済んだもの」の判定に使う）
-function getResolvedOrigins() {
-  const resolved = new Set(data.dropped);
-  Object.keys(data.days).forEach(function (key) {
-    ["schedule", "todo"].forEach(function (listName) {
-      data.days[key][listName].forEach(function (item) {
-        if (item.done) {
-          resolved.add(originOf(item));
-        }
-      });
-    });
-  });
-  return resolved;
+// その予定・ToDoは「まだ済んでいない」か（完了していない。削除したものは数えない）
+//   同じものは、どの日でもまとめて完了／未完了になるので、1つの行を見れば分かる
+function isStillUnfinished(item) {
+  return !item.done && data.dropped.indexOf(originOf(item)) === -1;
 }
 
 // その日のマーク（日記・予定・ToDo）を作る。何も入力されていなければ null
-//   resolved : 完了した（または削除した）予定・ToDoの目印の集まり。
-//              同じものが別の日で完了していれば、その日の分は「未完了」と数えない
-function createMarks(day, resolved) {
+function createMarks(day) {
   if (!day) {
     return null;
   }
@@ -614,7 +655,7 @@ function createMarks(day, resolved) {
   // 予定：淡いベージュの円の中に、濃いベージュの小さな丸
   if (day.schedule.length > 0) {
     const mark = addMark("mark-schedule", "予定");
-    if (day.schedule.some(function (item) { return !item.done && !resolved.has(originOf(item)); })) {
+    if (day.schedule.some(function (item) { return isStillUnfinished(item); })) {
       mark.classList.add("incomplete"); // 未完了あり → 薄い赤
       mark.title = "予定（未完了あり）";
     }
@@ -626,7 +667,7 @@ function createMarks(day, resolved) {
   // ToDo：薄紫の円の中に、小さなレ点
   if (day.todo.length > 0) {
     const mark = addMark("mark-todo", "ToDo");
-    if (day.todo.some(function (item) { return !item.done && !resolved.has(originOf(item)); })) {
+    if (day.todo.some(function (item) { return isStillUnfinished(item); })) {
       mark.classList.add("incomplete"); // 未完了あり → 薄い赤
       mark.title = "ToDo（未完了あり）";
     }
@@ -642,7 +683,6 @@ function createMarks(day, resolved) {
 }
 
 function renderCalendar() {
-  const resolved = getResolvedOrigins();
 
   const year = calendarMonth.getFullYear();
   const month = calendarMonth.getMonth();
@@ -671,7 +711,7 @@ function renderCalendar() {
 
         // その日に、日記・予定・ToDo が入力されていれば、右下にマークを並べる
         const key0 = toDateKey(new Date(year, month, dayNumber));
-        const marks = createMarks(data.days[key0], resolved);
+        const marks = createMarks(data.days[key0]);
         if (marks) {
           td.appendChild(marks);
         }
@@ -758,7 +798,6 @@ function createDayHeading(key) {
 function renderChecklistPage(listName, bodyEl) {
   bodyEl.replaceChildren();
   let count = 0;
-  const resolved = getResolvedOrigins();
 
   Object.keys(data.days).sort().forEach(function (key) {
     const items = data.days[key][listName].filter(function (item) {
@@ -782,7 +821,7 @@ function renderChecklistPage(listName, bodyEl) {
       checkbox.type = "checkbox";
       checkbox.checked = item.done;
       checkbox.addEventListener("change", function () {
-        item.done = checkbox.checked;
+        setDoneForOrigin(originOf(item), checkbox.checked, todayKey);
         saveData();
         renderAll();   // ホームのカードを描き直す
         renderLists(); // 一覧も描き直す
@@ -796,7 +835,7 @@ function renderChecklistPage(listName, bodyEl) {
       li.appendChild(label);
 
       // 持ち越されていて、まだ済んでいないものには、赤い「未完了」を付ける
-      if (!item.done && !resolved.has(originOf(item))) {
+      if (isStillUnfinished(item)) {
         const tag = document.createElement("span");
         tag.className = "pending";
         tag.textContent = "未完了";
