@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hibi Note</title>
-  <link rel="stylesheet" href="style.css?v=20261227b">
+  <link rel="stylesheet" href="style.css?v=20261227c">
 </head>
 <body>
 
@@ -139,6 +139,8 @@
           <span class="date-box">
             <span id="todo-due-text" aria-hidden="true">月/日</span>
             <input type="date" id="todo-due" aria-label="期限の日付">
+            <!-- 選んだ日付を消すボタン（日付を選んだときだけ出る） -->
+            <button type="button" id="todo-due-clear" aria-label="期限を消す" hidden>×</button>
           </span>
           期限</label>
         <button type="submit">追加</button>
@@ -181,8 +183,8 @@
   </div><!-- /app-screen -->
 
   <!-- 設定（SupabaseのURLとキー）→ Supabase本体 → アプリの動き、の順に読み込む -->
-  <script src="config.js?v=20261227b"></script>
+  <script src="config.js?v=20261227c"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js?v=20261227b"></script>
+  <script src="script.js?v=20261227c"></script>
 </body>
 </html>

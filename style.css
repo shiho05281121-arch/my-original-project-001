@@ -346,6 +346,28 @@ main form button {
   cursor: pointer;
 }
 
+/* 期限を選んだあと：欄を少し広げて、右に「×」を出す（透明な日付欄より手前に置く） */
+.date-box:has(button:not([hidden])) {
+  width: auto;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 0 0 0 8px;
+}
+
+main form .date-box button {
+  position: relative;
+  z-index: 1;
+  align-self: stretch;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 1.1rem;
+}
+
+main form .date-box button:hover {
+  color: var(--green-dark);
+}
+
 /* 行が長くても、チェックボックスは小さくせず、「削除」は折り返さない */
 main li > input[type="checkbox"],
 main li > button {

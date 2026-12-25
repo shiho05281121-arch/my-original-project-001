@@ -506,12 +506,20 @@ function renderAll() {
 const scheduleTimeInput = document.getElementById("schedule-time");
 const todoDueInput = document.getElementById("todo-due");
 const todoDueText = document.getElementById("todo-due-text");
+const todoDueClear = document.getElementById("todo-due-clear");
 
 // 期限の欄の表示（年は出さない）。選んでいなければ「月/日」
 function showDueText() {
   const parts = todoDueInput.value.split("-");
   todoDueText.textContent = todoDueInput.value ? Number(parts[1]) + "/" + Number(parts[2]) : "月/日";
+  todoDueClear.hidden = !todoDueInput.value; // 「×」は、日付を選んだときだけ
 }
+
+// 「×」：選んだ期限を消す（端末のカレンダーで消せない場合があるため）
+todoDueClear.addEventListener("click", function () {
+  todoDueInput.value = "";
+  showDueText();
+});
 todoDueInput.addEventListener("input", showDueText);
 todoDueInput.addEventListener("change", showDueText);
 
