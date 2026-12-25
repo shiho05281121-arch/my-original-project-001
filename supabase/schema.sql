@@ -35,3 +35,41 @@ create policy "own data: update" on public.user_data
 
 create policy "own data: delete" on public.user_data
   for delete to authenticated using (auth.uid() = user_id);
+
+-- ===== 退会（本人のアカウントと、データをすべて削除する） =====
+-- 画面からは、ログイン用のアカウント（auth.users）を直接は消せないため、
+-- 「ログインしている本人のアカウントだけを消す」命令を用意する。
+-- アカウントを消すと、user_data の行も一緒に消える（上の on delete cascade）。
+create or replace function public.delete_own_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'not authenticated';
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+-- ログインしている人だけが、この命令を使える
+revoke all on function public.delete_own_account() from public, anon;
+grant execute on function public.delete_own_account() to authenticated;
+
+-- ===== 退会済みかどうかを確かめる =====
+-- ほかの端末でログインしたままのときに、「このアカウントは退会済みです」と出すための命令。
+-- アカウントの目印（推測できない長いID）を渡すと、そのアカウントがまだあるかだけを返す。
+-- ログインが切れた端末からも確かめるため、ログインしていない人（anon）も使える。
+create or replace function public.account_exists(account_id uuid)
+returns boolean
+language sql
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from auth.users where id = account_id);
+$$;
+
+revoke all on function public.account_exists(uuid) from public;
+grant execute on function public.account_exists(uuid) to anon, authenticated;

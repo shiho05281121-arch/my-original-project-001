@@ -1065,6 +1065,9 @@ function recordHistory(replace) {
 window.addEventListener("popstate", function (event) {
   const state = event.state;
   picker.close(); // 時刻・期限を選ぶ画面が開いていたら閉じる
+  if (!withdrawing) {
+    withdrawDialog.close(); // 退会の確認も閉じる
+  }
   // ログインしていない画面では、何もしない
   if (!state || appScreen.hidden) {
     return;
@@ -1364,6 +1367,7 @@ function setSyncStatus(text) {
 
 function showLogin() {
   picker.close();
+  withdrawDialog.close();
   appScreen.hidden = true;
   loginScreen.hidden = false;
 }
@@ -1410,6 +1414,10 @@ async function pushRemote() {
   remoteBusy = false;
 
   if (result.error) {
+    // ほかの端末で退会していた場合は、ログイン画面に戻す
+    if (currentUser && await leaveIfDeleted(currentUser.id)) {
+      return false;
+    }
     remoteDirty = true;
     setSyncStatus("同期できませんでした（あとでもう一度送ります）");
     return false;
@@ -1465,6 +1473,7 @@ async function pullRemote() {
 // ログインできたときの処理：データを読み込んで、ホーム画面を出す
 async function onSignedIn(user) {
   currentUser = user;
+  localStorage.setItem(LAST_USER_KEY, user.id); // あとで、退会済みかを確かめられるように覚えておく
   storageKey = LEGACY_KEY + ":" + user.id;
   userEmailEl.textContent = user.email || "";
   setSyncStatus("読み込み中…");
@@ -1522,6 +1531,43 @@ function resetToLogin() {
   showLogin();
 }
 
+// ----- ほかの端末で退会していたとき -----
+const LAST_USER_KEY = "hibi-note-user"; // この端末で最後にログインしたアカウントの目印
+
+// そのアカウントが退会済みなら、この端末の控えを消して、ログイン画面に戻す（戻したら true）
+//   サーバーが「ない」とはっきり答えたときだけ。つながらないときは、何もしない
+async function leaveIfDeleted(userId) {
+  let result;
+  try {
+    result = await client.rpc("account_exists", { account_id: userId });
+  } catch (error) {
+    return false;
+  }
+  if (result.error || result.data !== false) {
+    return false;
+  }
+
+  localStorage.removeItem(LEGACY_KEY + ":" + userId);
+  localStorage.removeItem(LAST_USER_KEY);
+  remoteDirty = false;
+  try {
+    await client.auth.signOut({ scope: "local" });
+  } catch (error) {
+    // アカウントはもうないので、画面はログイン前に戻す
+  }
+  resetToLogin();
+  showLogin();
+  setAuthMode("login");
+  showRedMessage("このアカウントは退会済みです");
+  return true;
+}
+
+// ログイン画面に、赤文字のお知らせを出す
+function showRedMessage(text) {
+  authMessage.textContent = text;
+  authMessage.classList.add("withdrawn");
+}
+
 // ===== パスワードの決まり =====
 //   ・6文字以上、72文字以内
 //   ・使える文字：半角の英数字と、記号は「-」（ハイフン）「_」（アンダーバー）「¥」だけ
@@ -1551,6 +1597,7 @@ let authMode = "login";
 function setAuthMode(mode) {
   authMode = mode;
   authMessage.textContent = "";
+  authMessage.classList.remove("withdrawn");
 
   const needsEmail = mode !== "recovery";
   const needsPassword = mode !== "reset";
@@ -1671,6 +1718,7 @@ authForm.addEventListener("submit", async function (event) {
   }
 
   authSubmit.disabled = true;
+  authMessage.classList.remove("withdrawn");
   authMessage.textContent = "処理中…";
 
   try {
@@ -1727,6 +1775,7 @@ logoutButton.addEventListener("click", async function () {
 
   // 送っていない変更があれば、先にサーバーへ送る
   const sent = await pushRemote();
+  localStorage.removeItem(LAST_USER_KEY); // 自分でログアウトしたときは、確かめない
 
   try {
     await client.auth.signOut();
@@ -1742,6 +1791,76 @@ logoutButton.addEventListener("click", async function () {
   logoutButton.disabled = false;
 });
 
+// ----- 退会 -----
+//   確認の画面で「退会する」を押すと、アカウントとデータをすべて削除して、ログイン画面に戻る
+const withdrawButton = document.getElementById("withdraw-button");
+const withdrawDialog = document.getElementById("withdraw-dialog");
+const withdrawError = document.getElementById("withdraw-error");
+const withdrawOk = document.getElementById("withdraw-ok");
+const withdrawCancel = document.getElementById("withdraw-cancel");
+let withdrawing = false; // 削除している途中か
+
+function setWithdrawing(busy) {
+  withdrawing = busy;
+  withdrawOk.disabled = busy;
+  withdrawCancel.disabled = busy;
+}
+
+withdrawButton.addEventListener("click", function () {
+  withdrawError.textContent = "";
+  withdrawDialog.showModal();
+});
+
+withdrawCancel.addEventListener("click", function () {
+  withdrawDialog.close(); // 何も変えずに、元の画面へ
+});
+
+// 削除している途中は、Escキーで閉じられないようにする
+withdrawDialog.addEventListener("cancel", function (event) {
+  if (withdrawing) {
+    event.preventDefault();
+  }
+});
+
+withdrawOk.addEventListener("click", async function () {
+  if (!backendEnabled || !currentUser || withdrawing) {
+    return;
+  }
+  setWithdrawing(true);
+  withdrawError.textContent = "削除しています…";
+  const cacheKey = storageKey;
+  clearTimeout(remoteTimer); // 削除の途中で、データを送らないようにする
+
+  let result;
+  try {
+    result = await client.rpc("delete_own_account");
+  } catch (error) {
+    result = { error: error };
+  }
+
+  // 削除できなかったときは、何も消さずに、そのことを知らせる
+  if (result.error) {
+    setWithdrawing(false);
+    withdrawError.textContent = "退会できませんでした。データは削除されていません。時間をおいて、もう一度お試しください。";
+    if (remoteDirty) {
+      scheduleRemoteSave();
+    }
+    return;
+  }
+
+  localStorage.removeItem(cacheKey); // このブラウザの控えも消す
+  localStorage.removeItem(LAST_USER_KEY); // この端末には「退会してすべてのデータを削除しました」を出す
+  remoteDirty = false;
+  try {
+    await client.auth.signOut({ scope: "local" }); // このブラウザのログイン情報を消す
+  } catch (error) {
+    // アカウントは削除済みなので、画面はログイン前に戻す
+  }
+  resetToLogin();
+  setWithdrawing(false);
+  showRedMessage("退会してすべてのデータを削除しました");
+});
+
 // ===== 10. 最初の表示 =====
 
 async function boot() {
@@ -1749,6 +1868,7 @@ async function boot() {
     // 設定がまだ → ログインなしで、このブラウザの中だけに保存して使う
     setData(parseData(localStorage.getItem(LEGACY_KEY)));
     logoutButton.hidden = true;
+    withdrawButton.hidden = true;
     setSyncStatus("ログインなし（このブラウザだけに保存）");
     showApp();
     carryOverUnfinished();
@@ -1769,8 +1889,13 @@ async function boot() {
 
   client.auth.onAuthStateChange(function (event) {
     if (event === "SIGNED_OUT") {
-      // ほかのタブなどでログアウトされたとき
+      // ほかのタブでのログアウトや、ログインが切れたとき
       resetToLogin();
+      const lastUser = localStorage.getItem(LAST_USER_KEY);
+      if (lastUser) {
+        // この中から直接 Supabase を呼ぶと固まることがあるため、少しあとで確かめる
+        setTimeout(function () { leaveIfDeleted(lastUser); }, 0);
+      }
     } else if (event === "PASSWORD_RECOVERY") {
       // 再設定のメールのリンクから来たとき
       enterRecovery();
@@ -1793,6 +1918,11 @@ async function boot() {
     await onSignedIn(session.user);
   } else {
     showLogin();
+    // ログインが切れた理由が、ほかの端末での退会かもしれない
+    const lastUser = localStorage.getItem(LAST_USER_KEY);
+    if (lastUser) {
+      await leaveIfDeleted(lastUser);
+    }
   }
 
   // ほかの端末の変更を取り込む（30秒ごと／タブに戻ったとき）
