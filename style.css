@@ -567,7 +567,11 @@ input[type="checkbox"] {
 
 /* 未完了があるときは、背景を薄い赤にする */
 .mark-schedule.incomplete,
-.mark-todo.incomplete { background: #f2a0a0; }
+.mark-todo.incomplete { background: #d93025; } /* 濃い赤 */
+
+/* 濃い赤の上でも見えるように、中の丸とレ点は白にする */
+.mark-schedule.incomplete .dot { background: #ffffff; }
+.mark-todo.incomplete svg { stroke: #ffffff; }
 
 .mark .dot {
   width: 7px;
