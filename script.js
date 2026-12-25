@@ -1520,7 +1520,7 @@ function resetToLogin() {
   setData({ days: {}, dropped: [] }); // 前の人のデータを画面に残さない
   userEmailEl.textContent = "";
   setSyncStatus("");
-  passwordInput.value = "";
+  clearAuthInputs(); // ログアウトのあとも、空欄で出す
   setAuthMode("login");
   showLogin();
 }
@@ -1670,6 +1670,29 @@ function authErrorMessage(error) {
   }
   return "うまくいきませんでした：" + text;
 }
+
+// ----- ログイン画面は、空欄で出す -----
+//   ブラウザに保存されたメールアドレスとパスワードが、開いただけで入らないように、
+//   欄は「読み取り専用」にしておき、触ったときに入力できるようにする
+//   （ブラウザは、読み取り専用の欄には自動入力しない）
+function unlockAuthInputs() {
+  emailInput.readOnly = false;
+  passwordInput.readOnly = false;
+}
+
+function clearAuthInputs() {
+  emailInput.value = "";
+  passwordInput.value = "";
+  emailInput.readOnly = true;
+  passwordInput.readOnly = true;
+}
+
+[emailInput, passwordInput].forEach(function (input) {
+  input.addEventListener("pointerdown", unlockAuthInputs); // スマホでキーボードが出るように、フォーカスより先に外す
+  input.addEventListener("focus", unlockAuthInputs);       // Tabキーで移ってきたとき
+});
+// 何も触らずにボタンを押したときも、「入力してください」の確認が働くようにする
+authSubmit.addEventListener("click", unlockAuthInputs);
 
 // 「パスワードを表示する」：入力した文字を目で確かめられるようにする（スマホでの打ち間違い対策）
 document.getElementById("show-password").addEventListener("change", function (event) {
