@@ -377,6 +377,12 @@ function renderChecklist(key, listEl, doneListEl) {
   });
 }
 
+// 完了した予定・ToDoが、その日の達成記録に載るか
+//   完了していて、完了にした日のものだけ載せる（過去の日のコピーには載せない）
+function isAchievement(item, dayKey) {
+  return item.done && (!item.doneOn || item.doneOn === dayKey);
+}
+
 // 達成記録を描く
 //   ・完了した ToDo／予定 → 自動で載る。「元に戻す」ボタン付き
 //   ・手動で書いたもの     → 「削除」ボタン付き
@@ -391,7 +397,7 @@ function renderAchievements() {
 
     day[key].forEach(function (item) {
       // 完了していて、完了にした日のものだけ載せる（過去の日のコピーには載せない）
-      if (!item.done || (item.doneOn && item.doneOn !== currentDate)) {
+      if (!isAchievement(item, currentDate)) {
         return;
       }
 
@@ -589,6 +595,7 @@ function changeDate(days) {
   currentDate = shiftDateKey(currentDate, days);
   saveData(); // 空のまま作られた日を片付ける
   showDate();
+  recordHistory(); // 「戻る」で、前の日に戻れるようにする
 }
 
 document.getElementById("prev-day").addEventListener("click", function () {
@@ -613,7 +620,8 @@ const pages = {
   "calendar": document.getElementById("calendar-page"),
   "schedule-list": document.getElementById("schedule-list-page"),
   "todo-list": document.getElementById("todo-list-page"),
-  "diary-list": document.getElementById("diary-list-page")
+  "diary-list": document.getElementById("diary-list-page"),
+  "achievement-list": document.getElementById("achievement-list-page")
 };
 let currentPage = "home";
 const calendarTitle = document.getElementById("calendar-title");
@@ -733,7 +741,10 @@ function renderCalendar() {
 }
 
 // ページを切り替える（home / calendar / schedule-list / todo-list / diary-list）
-function showPage(name) {
+//   options.noHistory : 「戻る」「進む」の履歴には足さない（履歴から戻ってきたときに使う）
+//   options.replace   : 履歴を足さず、今の履歴を書き換える（最初の表示のときに使う）
+function showPage(name, options) {
+  options = options || {};
   if (!pages[name]) {
     name = "home";
   }
@@ -752,7 +763,35 @@ function showPage(name) {
   }
   renderLists();
   window.scrollTo(0, 0);
+  if (!options.noHistory) {
+    recordHistory(options.replace);
+  }
 }
+
+// ===== 「戻る」「進む」ボタン（ブラウザ・スマホ）に対応する =====
+//   ページ（ホーム・カレンダー・一覧）や、見ている日付を変えるたびに、履歴を1つ足す。
+//   「戻る」「進む」が押されたら、その時のページと日付に戻す。
+
+function recordHistory(replace) {
+  const state = { page: currentPage, date: currentDate };
+  const now = history.state;
+  if (replace || !now) {
+    history.replaceState(state, "");
+  } else if (now.page !== state.page || now.date !== state.date) {
+    history.pushState(state, "");
+  }
+}
+
+window.addEventListener("popstate", function (event) {
+  const state = event.state;
+  // ログインしていない画面では、何もしない
+  if (!state || appScreen.hidden) {
+    return;
+  }
+  currentDate = state.date || todayKey;
+  showPage(state.page, { noHistory: true });
+  showDate();
+});
 
 // 「ホーム」ボタン：今日の日付のホームに戻る
 homeButton.addEventListener("click", function () {
@@ -888,12 +927,60 @@ function renderDiaryPage(bodyEl) {
   }
 }
 
+// 達成記録の一覧を描く
+//   ・完了した ToDo／予定（完了にした日に載る）と、手動で書いた達成記録
+//   ・古い日から順に並べる。日付の見出しをタップすると、その日のホームへ
+function renderAchievementPage(bodyEl) {
+  bodyEl.replaceChildren();
+  let count = 0;
+
+  Object.keys(data.days).sort().forEach(function (key) {
+    const day = data.days[key];
+    const texts = [];
+
+    [["todo", "ToDo"], ["schedule", "予定"]].forEach(function (pair) {
+      day[pair[0]].forEach(function (item) {
+        if (isAchievement(item, key)) {
+          texts.push(item.text + "（" + pair[1] + "から）");
+        }
+      });
+    });
+    day.achievements.forEach(function (item) {
+      texts.push(item.text);
+    });
+
+    if (texts.length === 0) {
+      return;
+    }
+    count += texts.length;
+
+    const group = document.createElement("div");
+    group.className = "list-group";
+    group.appendChild(createDayHeading(key));
+
+    const ul = document.createElement("ul");
+    texts.forEach(function (text) {
+      const li = document.createElement("li");
+      li.textContent = text;
+      ul.appendChild(li);
+    });
+    group.appendChild(ul);
+    bodyEl.appendChild(group);
+  });
+
+  if (count === 0) {
+    bodyEl.textContent = "まだありません。";
+  }
+}
+
 // 今、見ている一覧のページだけ描き直す
 function renderLists() {
   if (currentPage === "schedule-list") {
     renderChecklistPage("schedule", document.getElementById("schedule-list-body"));
   } else if (currentPage === "todo-list") {
     renderChecklistPage("todo", document.getElementById("todo-list-body"));
+  } else if (currentPage === "achievement-list") {
+    renderAchievementPage(document.getElementById("achievement-list-body"));
   } else if (currentPage === "diary-list") {
     renderDiaryPage(document.getElementById("diary-list-body"));
   }
@@ -996,7 +1083,7 @@ function showLogin() {
 }
 
 function showApp() {
-  showPage(sessionStorage.getItem(PAGE_KEY) || "home"); // 再読み込みしたときは、見ていたページのまま
+  showPage(sessionStorage.getItem(PAGE_KEY) || "home", { replace: true }); // 再読み込みしたときは、見ていたページのまま
   loginScreen.hidden = true;
   appScreen.hidden = false;
 }
