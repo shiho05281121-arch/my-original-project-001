@@ -1329,21 +1329,39 @@ const LAST_USER_KEY = "hibi-note-user"; // この端末で最後にログイン�
 
 // ----- 「ログインしたままにする」 -----
 //   チェックあり：ブラウザを閉じても、ログインしたまま
-//   チェックなし：ブラウザを閉じたら、次に開いたときはログインし直し
-//   「ブラウザを閉じた」は、閉じると消える目印（セッションCookie）がなくなったことで判断する
-//   （目印はタブどうしで共通なので、別のタブで開いても、ログインしたまま）
-const REMEMBER_KEY = "hibi-note-remember"; // "no" なら、ブラウザを閉じたらログアウト
-const SESSION_COOKIE = "hibi-note-session";
+//   チェックなし：このサイトのタブをすべて閉じたら、次に開いたときはログインし直し
+//   ※ ブラウザは、画面を閉じても裏で動き続けることがあるので、「タブが残っているか」で判断する
+//     ・再読み込み → そのタブの目印（sessionStorage）が残っているので、ログインしたまま
+//     ・別のタブ   → 開いているタブが「使用中の札」（Web Locks）を持っているので、ログインしたまま
+const REMEMBER_KEY = "hibi-note-remember"; // "no" なら、タブをすべて閉じたらログアウト
+const TAB_KEY = "hibi-note-tab";           // このタブでログインしていた目印
+const OPEN_LOCK = "hibi-note-open";        // ログイン中のタブが持つ札
+let holdingLock = false;
 
-function markBrowserSession() {
-  document.cookie = SESSION_COOKIE + "=1; path=/; SameSite=Lax";
+function markOpenTab() {
+  sessionStorage.setItem(TAB_KEY, "1");
+  if (!holdingLock && navigator.locks) {
+    holdingLock = true;
+    // 終わらない約束を渡して、タブが閉じられるまで札を持ち続ける
+    navigator.locks.request(OPEN_LOCK, { mode: "shared" }, function () { return new Promise(function () {}); });
+  }
 }
 
-// チェックなしでログインしたあと、ブラウザを閉じていたら、この端末のログイン情報と控えを消す
+async function otherTabIsOpen() {
+  if (!navigator.locks) {
+    return false;
+  }
+  const state = await navigator.locks.query();
+  return state.held.some(function (lock) { return lock.name === OPEN_LOCK; });
+}
+
+// チェックなしでログインしたあと、タブがすべて閉じられていたら、この端末のログイン情報と控えを消す
 //   （Supabase がログイン情報を読み込む前に実行する。ネットにつながらなくても消せる）
-function forgetClosedSession() {
-  const stillOpen = document.cookie.split("; ").indexOf(SESSION_COOKIE + "=1") !== -1;
-  if (!configured || stillOpen || localStorage.getItem(REMEMBER_KEY) !== "no") {
+async function forgetClosedSession() {
+  if (!configured || localStorage.getItem(REMEMBER_KEY) !== "no" || sessionStorage.getItem(TAB_KEY)) {
+    return;
+  }
+  if (await otherTabIsOpen()) {
     return;
   }
   const projectId = new URL(config.SUPABASE_URL).hostname.split(".")[0];
@@ -1354,13 +1372,11 @@ function forgetClosedSession() {
     localStorage.removeItem(LAST_USER_KEY);
   }
 }
-forgetClosedSession();
 
 // flowType: "implicit" は、パスワード再設定のメールのリンクを開いたとき、
 // 「再設定のリンクから来た」ことを、アドレスの中の type=recovery で判別できるようにする設定
-const client = backendEnabled
-  ? window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY, { auth: { flowType: "implicit" } })
-  : null;
+// 作るのは boot() の中（上の後片付けが終わってから、ログイン情報を読み込ませるため）
+let client = null;
 
 const loginScreen = document.getElementById("login-screen");
 const appScreen = document.getElementById("app-screen");
@@ -1500,7 +1516,7 @@ async function pullRemote() {
 // ログインできたときの処理：データを読み込んで、ホーム画面を出す
 async function onSignedIn(user) {
   currentUser = user;
-  markBrowserSession(); // このブラウザを閉じるまでの目印
+  markOpenTab(); // このタブが開いている目印
   localStorage.setItem(LAST_USER_KEY, user.id); // あとで、退会済みかを確かめられるように覚えておく
   storageKey = LEGACY_KEY + ":" + user.id;
   userEmailEl.textContent = user.email || "";
@@ -1776,7 +1792,7 @@ authForm.addEventListener("submit", async function (event) {
   // 「ログインしたままにする」の選択を覚える（ログイン・新規登録のとき）
   if (authMode === "login" || authMode === "signup") {
     localStorage.setItem(REMEMBER_KEY, rememberInput.checked ? "yes" : "no");
-    markBrowserSession();
+    sessionStorage.setItem(TAB_KEY, "1"); // メールのリンクなどで読み込み直しても、消されないように
   }
 
   try {
@@ -1941,6 +1957,9 @@ async function boot() {
     authMessage.textContent = "Supabase を読み込めませんでした。ネットワークを確認して、ページを開き直してください。";
     return;
   }
+
+  await forgetClosedSession(); // チェックなしで閉じていたら、先にログイン情報を消す
+  client = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY, { auth: { flowType: "implicit" } });
 
   // 再設定のメールのリンクから来たか（アドレスの中に type=recovery がある）
   const fromResetLink = /type=recovery/.test(location.hash);
