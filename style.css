@@ -611,6 +611,7 @@ input[type="checkbox"] {
   .header-buttons {
     grid-area: buttons;
     justify-content: flex-end;
+    align-items: stretch; /* 「ログアウト」の枠の高さを、アイコンの枠にそろえる */
     gap: 6px;
   }
 
