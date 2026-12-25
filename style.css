@@ -683,3 +683,45 @@ button.day-heading:hover {
     padding: 20px 16px;
   }
 }
+
+/* ===== スマホ向け：カレンダーのマークは、3つ並んでもマスからはみ出さないよう、小さな点にする ===== */
+@media (max-width: 600px) {
+  .marks {
+    right: 4px;
+    bottom: 4px;
+    gap: 3px;
+  }
+
+  .mark {
+    width: 9px;
+    height: 9px;
+  }
+
+  /* 円の中の丸・レ点は使わず、円そのものを色つきの点にする */
+  .mark .dot,
+  .mark svg {
+    display: none;
+  }
+
+  .mark-diary { background: #3f7a4a; }      /* 濃い緑 */
+  .mark-schedule { background: #b8924f; }   /* 濃いベージュ */
+  .mark-todo { background: #7e5cb8; }       /* 濃い紫 */
+
+  /* 未完了は、これまでどおり赤 */
+  .mark-schedule.incomplete,
+  .mark-todo.incomplete { background: #d93025; }
+}
+
+/* さらに狭い画面（幅360px以下）：点をもう少し小さくする */
+@media (max-width: 360px) {
+  .marks {
+    right: 3px;
+    bottom: 3px;
+    gap: 2px;
+  }
+
+  .mark {
+    width: 8px;
+    height: 8px;
+  }
+}
