@@ -2,9 +2,9 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hibi Note</title>
-  <link rel="stylesheet" href="style.css?v=20261221g">
+  <link rel="stylesheet" href="style.css?v=20261225c">
 </head>
 <body>
 
@@ -45,10 +45,15 @@
   <header>
     <h1>Hibi Note</h1>
     <div class="header-right">
-      <span id="sync-status" class="sync-status"></span>
-      <span id="user-email" class="user-email"></span>
-      <button type="button" id="calendar-button">カレンダー</button>
-      <button type="button" id="logout-button">ログアウト</button>
+      <div class="header-info">
+        <span id="sync-status" class="sync-status"></span>
+        <span id="user-email" class="user-email"></span>
+      </div>
+      <div class="header-buttons">
+        <button type="button" id="home-button">ホーム</button>
+        <button type="button" id="calendar-button">カレンダー</button>
+        <button type="button" id="logout-button">ログアウト</button>
+      </div>
     </div>
   </header>
 
@@ -74,6 +79,20 @@
     </div>
   </section>
 
+  <!-- ===== 一覧のページ（予定・ToDo・日記） ===== -->
+  <section id="schedule-list-page" class="list-page" hidden>
+    <h2>予定の一覧</h2>
+    <div id="schedule-list-body"></div>
+  </section>
+  <section id="todo-list-page" class="list-page" hidden>
+    <h2>ToDoの一覧</h2>
+    <div id="todo-list-body"></div>
+  </section>
+  <section id="diary-list-page" class="list-page" hidden>
+    <h2>日記の一覧</h2>
+    <div id="diary-list-body"></div>
+  </section>
+
   <main id="home-page">
 
     <!-- 日付の切り替え -->
@@ -85,7 +104,10 @@
 
     <!-- 今日の予定 -->
     <section id="schedule">
-      <h2 id="schedule-title">今日の予定</h2>
+      <div class="card-head">
+        <h2 id="schedule-title">今日の予定</h2>
+        <button type="button" class="list-link" data-page="schedule-list">一覧</button>
+      </div>
       <form id="schedule-form">
         <input type="text" id="schedule-input" placeholder="予定を入力">
         <button type="submit">追加</button>
@@ -100,7 +122,10 @@
 
     <!-- ToDoリスト -->
     <section id="todo">
-      <h2>ToDoリスト</h2>
+      <div class="card-head">
+        <h2>ToDoリスト</h2>
+        <button type="button" class="list-link" data-page="todo-list">一覧</button>
+      </div>
       <form id="todo-form">
         <input type="text" id="todo-input" placeholder="やることを入力">
         <button type="submit">追加</button>
@@ -115,7 +140,10 @@
 
     <!-- 今日の日記 -->
     <section id="diary">
-      <h2><span id="diary-title">今日の日記</span> <span id="diary-warning" class="warning"></span></h2>
+      <div class="card-head">
+        <h2><span id="diary-title">今日の日記</span> <span id="diary-warning" class="warning"></span></h2>
+        <button type="button" class="list-link" data-page="diary-list">一覧</button>
+      </div>
       <textarea id="diary-input" rows="5" placeholder="今日はどんな一日でしたか？"></textarea>
       <button type="button" id="diary-save">保存</button>
       <button type="button" id="diary-edit">編集</button>
@@ -137,8 +165,8 @@
   </div><!-- /app-screen -->
 
   <!-- 設定（SupabaseのURLとキー）→ Supabase本体 → アプリの動き、の順に読み込む -->
-  <script src="config.js?v=20261221g"></script>
+  <script src="config.js?v=20261225c"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js?v=20261221g"></script>
+  <script src="script.js?v=20261225c"></script>
 </body>
 </html>

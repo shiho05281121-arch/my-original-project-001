@@ -177,13 +177,47 @@ button:hover {
 }
 
 /* ===== ホーム画面：上のバー ===== */
+/* 画面の上のバー（スクロールしても、上に固定） */
 header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16px 24px;
+  padding: 12px 24px;
   background: var(--white);
   border-bottom: 1px solid var(--line);
+}
+
+header h1 {
+  font-size: 1.3rem;
+}
+
+.header-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.header-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.user-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* いま開いているページのボタン */
+header button.current {
+  background: var(--green-light);
+  border-color: var(--green-main);
+  font-weight: bold;
 }
 
 header button {
@@ -357,6 +391,51 @@ input[type="checkbox"] {
   }
 }
 
+/* ===== スマホ向け：上のバーを、2段にしてコンパクトに ===== */
+@media (max-width: 720px) {
+  header {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "info info"
+      "title buttons";
+    align-items: center;
+    gap: 4px 8px;
+    padding: 8px 12px;
+  }
+
+  header h1 {
+    grid-area: title;
+    font-size: 1.05rem;
+  }
+
+  .header-right {
+    display: contents;
+  }
+
+  .header-info {
+    grid-area: info;
+    font-size: 0.7rem;
+    line-height: 1.2;
+  }
+
+  .header-info .sync-status,
+  .header-info .user-email {
+    font-size: 0.7rem;
+  }
+
+  .header-buttons {
+    grid-area: buttons;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  header button {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+}
+
 /* ===== スマホ向け（画面幅が狭いとき） ===== */
 @media (max-width: 480px) {
   main section {
@@ -486,6 +565,10 @@ input[type="checkbox"] {
 .mark-schedule { background: #f5e9d3; }              /* 淡いベージュ */
 .mark-todo { background: #e9e0f6; }                  /* 薄紫 */
 
+/* 未完了があるときは、背景を薄い赤にする */
+.mark-schedule.incomplete,
+.mark-todo.incomplete { background: #f2a0a0; }
+
 .mark .dot {
   width: 7px;
   height: 7px;
@@ -503,4 +586,85 @@ input[type="checkbox"] {
   stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* ===== カードの見出し（右に「一覧」ボタン） ===== */
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.card-head h2 {
+  margin: 0;
+}
+
+main .card-head button.list-link {
+  padding: 4px 12px;
+  background: transparent;
+  color: var(--green-dark);
+  border: 1px solid var(--green-main);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+main .card-head button.list-link:hover {
+  background: var(--green-light);
+}
+
+/* ===== 一覧のページ（予定・ToDo・日記） ===== */
+.list-page {
+  max-width: 700px;
+  margin: 24px auto 0;
+  padding: 24px;
+  background: var(--white);
+  border-radius: 16px;
+}
+
+.list-group {
+  margin-bottom: 20px;
+}
+
+.list-group ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.list-group li {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.list-group li.done {
+  color: var(--text-sub);
+  text-decoration: line-through;
+}
+
+/* 日付の見出し：タップすると、その日のホームへ */
+button.day-heading {
+  padding: 4px 12px;
+  background: var(--green-light);
+  color: var(--green-dark);
+  font-size: 0.95rem;
+}
+
+button.day-heading:hover {
+  background: var(--green-main);
+  color: var(--white);
+}
+
+.diary-text {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 480px) {
+  .list-page {
+    margin: 16px 12px 0;
+    padding: 20px 16px;
+  }
 }

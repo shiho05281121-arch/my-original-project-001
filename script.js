@@ -513,16 +513,12 @@ diarySaveButton.addEventListener("click", function () {
 // ===== 7. 日付の切り替え =====
 
 const currentDateEl = document.getElementById("current-date");
-const scheduleTitle = document.getElementById("schedule-title");
-const diaryTitle = document.getElementById("diary-title");
 
 // 出している日付に合わせて、画面全体を切り替える
 function showDate() {
   const isToday = currentDate === todayKey;
 
   currentDateEl.textContent = formatDateKey(currentDate) + (isToday ? "　今日" : "");
-  scheduleTitle.textContent = isToday ? "今日の予定" : "予定";
-  diaryTitle.textContent = isToday ? "今日の日記" : "日記";
 
   // 入力途中の文字は、日付を変えたら消しておく
   ["schedule-input", "todo-input", "achievement-input"].forEach(function (id) {
@@ -533,6 +529,7 @@ function showDate() {
   renderAll();
   showDiary();
   renderCalendar(); // カレンダーのマークも、最新のデータに合わせる
+  renderLists();    // 一覧のページも、最新のデータに合わせる
 }
 
 // 日付を切り替える
@@ -555,9 +552,18 @@ document.getElementById("next-day").addEventListener("click", function () {
 //   ・今日の日付は、淡い緑で囲む
 
 const PAGE_KEY = "hibi-note-page";
-const calendarPage = document.getElementById("calendar-page");
-const homePage = document.getElementById("home-page");
 const calendarButton = document.getElementById("calendar-button");
+const homeButton = document.getElementById("home-button");
+
+// ページの一覧：名前 → 画面の部品（一度に見えるのは、このうち1つだけ）
+const pages = {
+  "home": document.getElementById("home-page"),
+  "calendar": document.getElementById("calendar-page"),
+  "schedule-list": document.getElementById("schedule-list-page"),
+  "todo-list": document.getElementById("todo-list-page"),
+  "diary-list": document.getElementById("diary-list-page")
+};
+let currentPage = "home";
 const calendarTitle = document.getElementById("calendar-title");
 const calendarBody = document.getElementById("calendar-body");
 
@@ -565,7 +571,9 @@ const calendarBody = document.getElementById("calendar-body");
 let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
 // その日のマーク（日記・予定・ToDo）を作る。何も入力されていなければ null
-function createMarks(day) {
+//   resolved : 完了した（または削除した）予定・ToDoの目印の集まり。
+//              同じものが別の日で完了していれば、その日の分は「未完了」と数えない
+function createMarks(day, resolved) {
   if (!day) {
     return null;
   }
@@ -591,6 +599,10 @@ function createMarks(day) {
   // 予定：淡いベージュの円の中に、濃いベージュの小さな丸
   if (day.schedule.length > 0) {
     const mark = addMark("mark-schedule", "予定");
+    if (day.schedule.some(function (item) { return !item.done && !resolved.has(originOf(item)); })) {
+      mark.classList.add("incomplete"); // 未完了あり → 薄い赤
+      mark.title = "予定（未完了あり）";
+    }
     const dot = document.createElement("span");
     dot.className = "dot";
     mark.appendChild(dot);
@@ -599,6 +611,10 @@ function createMarks(day) {
   // ToDo：薄紫の円の中に、小さなレ点
   if (day.todo.length > 0) {
     const mark = addMark("mark-todo", "ToDo");
+    if (day.todo.some(function (item) { return !item.done && !resolved.has(originOf(item)); })) {
+      mark.classList.add("incomplete"); // 未完了あり → 薄い赤
+      mark.title = "ToDo（未完了あり）";
+    }
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 10 10");
     const check = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
@@ -611,6 +627,18 @@ function createMarks(day) {
 }
 
 function renderCalendar() {
+  // どの日であれ、完了したもの・削除したものは「解決済み」として集めておく
+  const resolved = new Set(data.dropped);
+  Object.keys(data.days).forEach(function (key) {
+    ["schedule", "todo"].forEach(function (listName) {
+      data.days[key][listName].forEach(function (item) {
+        if (item.done) {
+          resolved.add(originOf(item));
+        }
+      });
+    });
+  });
+
   const year = calendarMonth.getFullYear();
   const month = calendarMonth.getMonth();
   calendarTitle.textContent = year + "年" + (month + 1) + "月";
@@ -638,7 +666,7 @@ function renderCalendar() {
 
         // その日に、日記・予定・ToDo が入力されていれば、右下にマークを並べる
         const key0 = toDateKey(new Date(year, month, dayNumber));
-        const marks = createMarks(data.days[key0]);
+        const marks = createMarks(data.days[key0], resolved);
         if (marks) {
           td.appendChild(marks);
         }
@@ -648,7 +676,7 @@ function renderCalendar() {
         const key = toDateKey(new Date(year, month, dayNumber));
         td.addEventListener("click", function () {
           currentDate = key;
-          showCalendar(false);
+          showPage("home");
           showDate();
           window.scrollTo(0, 0);
         });
@@ -659,21 +687,149 @@ function renderCalendar() {
   }
 }
 
-function showCalendar(show) {
-  calendarPage.hidden = !show;
-  homePage.hidden = show;
-  calendarButton.textContent = show ? "ホーム" : "カレンダー";
-  // 今どちらのページを見ているか覚えておく（再読み込みしても、同じページに戻る）
-  sessionStorage.setItem(PAGE_KEY, show ? "calendar" : "home");
-  if (show) {
+// ページを切り替える（home / calendar / schedule-list / todo-list / diary-list）
+function showPage(name) {
+  if (!pages[name]) {
+    name = "home";
+  }
+  currentPage = name;
+  Object.keys(pages).forEach(function (key) {
+    pages[key].hidden = key !== name;
+  });
+  // 今いるページのボタンに印を付ける
+  homeButton.classList.toggle("current", name === "home");
+  calendarButton.classList.toggle("current", name === "calendar");
+  // 今どのページを見ているか覚えておく（再読み込みしても、同じページに戻る）
+  sessionStorage.setItem(PAGE_KEY, name);
+  if (name === "calendar") {
     calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     renderCalendar();
   }
+  renderLists();
+  window.scrollTo(0, 0);
 }
 
-calendarButton.addEventListener("click", function () {
-  showCalendar(calendarPage.hidden);
+// 「ホーム」ボタン：今日の日付のホームに戻る
+homeButton.addEventListener("click", function () {
+  currentDate = todayKey;
+  showPage("home");
+  showDate();
 });
+calendarButton.addEventListener("click", function () {
+  showPage("calendar");
+});
+// ホームの「一覧」ボタン
+document.querySelectorAll(".list-link").forEach(function (button) {
+  button.addEventListener("click", function () {
+    showPage(button.dataset.page);
+  });
+});
+
+// ===== 一覧のページ（予定・ToDo・日記） =====
+//   ・日付ごとに、新しい日から順に並べる
+//   ・日付の見出しをタップすると、その日のホームへ移動する
+//   ・予定・ToDoは、入力した当日の分だけ出す（持ち越しでできたコピーは出さない）
+
+// その日のホームへ移動する
+function goToDay(key) {
+  currentDate = key;
+  showPage("home");
+  showDate();
+}
+
+// 日付の見出しのボタンを作る
+function createDayHeading(key) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "day-heading";
+  button.textContent = formatDateKey(key);
+  button.addEventListener("click", function () {
+    goToDay(key);
+  });
+  return button;
+}
+
+// 予定・ToDoの一覧を描く
+function renderChecklistPage(listName, bodyEl) {
+  bodyEl.replaceChildren();
+  let count = 0;
+
+  Object.keys(data.days).sort().reverse().forEach(function (key) {
+    const items = data.days[key][listName].filter(function (item) {
+      return !item.carriedFrom; // 持ち越しのコピーは出さない
+    });
+    if (items.length === 0) {
+      return;
+    }
+    count += items.length;
+
+    const group = document.createElement("div");
+    group.className = "list-group";
+    group.appendChild(createDayHeading(key));
+
+    const ul = document.createElement("ul");
+    items.forEach(function (item) {
+      const li = document.createElement("li");
+      li.className = item.done ? "done" : "";
+      li.appendChild(document.createTextNode((item.done ? "✓ " : "□ ") + item.text));
+      ul.appendChild(li);
+    });
+    group.appendChild(ul);
+    bodyEl.appendChild(group);
+  });
+
+  if (count === 0) {
+    bodyEl.textContent = "まだありません。";
+  }
+}
+
+// 日記の一覧を描く
+function renderDiaryPage(bodyEl) {
+  bodyEl.replaceChildren();
+  let count = 0;
+
+  Object.keys(data.days).sort().reverse().forEach(function (key) {
+    const day = data.days[key];
+    const text = day.diary !== "" ? day.diary : (day.diaryDraft || "");
+    if (text === "") {
+      return;
+    }
+    count++;
+
+    const group = document.createElement("div");
+    group.className = "list-group";
+    group.appendChild(createDayHeading(key));
+
+    const p = document.createElement("p");
+    p.className = "diary-text";
+    p.textContent = text;
+    group.appendChild(p);
+
+    if (day.diary === "") {
+      const note = document.createElement("p");
+      note.className = "warning";
+      note.textContent = "まだ保存ボタンを押していません";
+      group.appendChild(note);
+    }
+    bodyEl.appendChild(group);
+  });
+
+  if (count === 0) {
+    bodyEl.textContent = "まだありません。";
+  }
+}
+
+// 今、見ている一覧のページだけ描き直す
+function renderLists() {
+  if (currentPage === "schedule-list") {
+    renderChecklistPage("schedule", document.getElementById("schedule-list-body"));
+  } else if (currentPage === "todo-list") {
+    renderChecklistPage("todo", document.getElementById("todo-list-body"));
+  } else if (currentPage === "diary-list") {
+    renderDiaryPage(document.getElementById("diary-list-body"));
+  }
+}
+
 document.getElementById("calendar-prev").addEventListener("click", function () {
   calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1);
   renderCalendar();
@@ -771,7 +927,7 @@ function showLogin() {
 }
 
 function showApp() {
-  showCalendar(sessionStorage.getItem(PAGE_KEY) === "calendar"); // 再読み込みしたときは、見ていたページのまま
+  showPage(sessionStorage.getItem(PAGE_KEY) || "home"); // 再読み込みしたときは、見ていたページのまま
   loginScreen.hidden = true;
   appScreen.hidden = false;
 }
