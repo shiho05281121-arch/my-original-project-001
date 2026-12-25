@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hibi Note</title>
-  <link rel="stylesheet" href="style.css?v=20261227h">
+  <link rel="stylesheet" href="style.css?v=20261227i">
 </head>
 <body>
 
@@ -74,6 +74,15 @@
           <button type="button" id="calendar-today">今月</button>
           <button type="button" id="calendar-next">次の月 ▶</button>
         </div>
+      </div>
+      <div class="calendar-legend">
+        <p>各日付に入力がある場合はマークが表示されます。</p>
+        <ul>
+          <li><span class="mark mark-diary" role="img" aria-label="濃い緑のマーク"></span>日記が入力されています。</li>
+          <li><span class="mark mark-schedule" role="img" aria-label="濃いベージュのマーク"></span>今日の予定が入力されています。</li>
+          <li><span class="mark mark-todo" role="img" aria-label="濃い紫のマーク"></span>ToDoが入力されています。</li>
+          <li><span class="mark mark-pending" role="img" aria-label="濃い赤のマーク"></span>未完了のタスクがあります。</li>
+        </ul>
       </div>
       <table class="calendar-table">
         <thead>
@@ -211,8 +220,8 @@
   </div><!-- /app-screen -->
 
   <!-- 設定（SupabaseのURLとキー）→ Supabase本体 → アプリの動き、の順に読み込む -->
-  <script src="config.js?v=20261227h"></script>
+  <script src="config.js?v=20261227i"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js?v=20261227h"></script>
+  <script src="script.js?v=20261227i"></script>
 </body>
 </html>

@@ -768,35 +768,43 @@ input[type="checkbox"] {
   border-radius: 50%;
 }
 
-.mark-diary { background: #dcefdc; }                 /* 淡いグリーン */
-.mark-schedule { background: #f5e9d3; }              /* 淡いベージュ */
-.mark-todo { background: #e9e0f6; }                  /* 薄紫 */
+.mark-diary { background: #3f7a4a; }                 /* 濃い緑 */
+.mark-schedule { background: #b8924f; }              /* 濃いベージュ */
+.mark-todo { background: #7e5cb8; }                  /* 濃い紫 */
 
-/* 未完了があるときは、背景を薄い赤にする */
+/* 未完了があるときは、濃い赤にする */
+.mark-pending,
 .mark-schedule.incomplete,
-.mark-todo.incomplete { background: #d93025; } /* 濃い赤 */
+.mark-todo.incomplete { background: #d93025; }
 
-/* 濃い赤の上でも見えるように、中の丸とレ点は白にする */
-.mark-schedule.incomplete .dot { background: #ffffff; }
-.mark-todo.incomplete svg { stroke: #ffffff; }
-
-.mark .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+/* カレンダーの上の、マークの説明 */
+.calendar-legend {
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  text-align: left;
 }
 
-.mark-diary .dot { background: #6fae75; }            /* 少し濃いグリーン */
-.mark-schedule .dot { background: #cfa96a; }         /* 少し濃いベージュ */
+.calendar-legend p {
+  margin: 0 0 4px;
+}
 
-.mark svg {
-  width: 10px;
-  height: 10px;
-  fill: none;
-  stroke: #7e5cb8;                                   /* 紫のレ点 */
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.calendar-legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendar-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calendar-legend .mark {
+  flex-shrink: 0;
 }
 
 /* ===== カードの見出し（右に「一覧」ボタン） ===== */
@@ -903,20 +911,6 @@ button.day-heading:hover {
     width: 9px;
     height: 9px;
   }
-
-  /* 円の中の丸・レ点は使わず、円そのものを色つきの点にする */
-  .mark .dot,
-  .mark svg {
-    display: none;
-  }
-
-  .mark-diary { background: #3f7a4a; }      /* 濃い緑 */
-  .mark-schedule { background: #b8924f; }   /* 濃いベージュ */
-  .mark-todo { background: #7e5cb8; }       /* 濃い紫 */
-
-  /* 未完了は、これまでどおり赤 */
-  .mark-schedule.incomplete,
-  .mark-todo.incomplete { background: #d93025; }
 }
 
 /* さらに狭い画面（幅360px以下）：点をもう少し小さくする */

@@ -932,39 +932,27 @@ function createMarks(day) {
     return mark;
   }
 
-  // 日記：淡いグリーンの円の中に、濃いグリーンの小さな丸
+  // 日記：濃い緑
   if (day.diary !== "" || (day.diaryDraft !== null && day.diaryDraft !== "")) {
-    const mark = addMark("mark-diary", "日記");
-    const dot = document.createElement("span");
-    dot.className = "dot";
-    mark.appendChild(dot);
+    addMark("mark-diary", "日記");
   }
 
-  // 予定：淡いベージュの円の中に、濃いベージュの小さな丸
+  // 予定：濃いベージュ
   if (day.schedule.length > 0) {
     const mark = addMark("mark-schedule", "予定");
     if (day.schedule.some(function (item) { return isStillUnfinished(item); })) {
-      mark.classList.add("incomplete"); // 未完了あり → 薄い赤
+      mark.classList.add("incomplete"); // 未完了あり → 濃い赤
       mark.title = "予定（未完了あり）";
     }
-    const dot = document.createElement("span");
-    dot.className = "dot";
-    mark.appendChild(dot);
   }
 
-  // ToDo：薄紫の円の中に、小さなレ点
+  // ToDo：濃い紫
   if (day.todo.length > 0) {
     const mark = addMark("mark-todo", "ToDo");
     if (day.todo.some(function (item) { return isStillUnfinished(item); })) {
-      mark.classList.add("incomplete"); // 未完了あり → 薄い赤
+      mark.classList.add("incomplete"); // 未完了あり → 濃い赤
       mark.title = "ToDo（未完了あり）";
     }
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 10 10");
-    const check = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-    check.setAttribute("points", "1.5,5.5 4,8 8.5,2");
-    svg.appendChild(check);
-    mark.appendChild(svg);
   }
 
   return box.children.length > 0 ? box : null;
