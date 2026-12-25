@@ -503,43 +503,229 @@ function renderAll() {
 
 // ===== 5. 追加フォーム =====
 
-const scheduleTimeInput = document.getElementById("schedule-time");
-const todoDueInput = document.getElementById("todo-due");
-const todoDueText = document.getElementById("todo-due-text");
-const todoDueClear = document.getElementById("todo-due-clear");
+// 選んだ値は、画面に出ない欄に持ち、ボタンに表示する
+const scheduleTimeInput = document.getElementById("schedule-time"); // "09:30"
+const todoDueInput = document.getElementById("todo-due");           // "2026-12-31"
+const scheduleTimeButton = document.getElementById("schedule-time-button");
+const todoDueButton = document.getElementById("todo-due-button");
 
-// 期限の欄の表示（年は出さない）。選んでいなければ「月/日」
-function showDueText() {
+// ボタンの表示を、選んだ値に合わせる（期限は年を出さない）
+function showWhenButtons() {
   const parts = todoDueInput.value.split("-");
-  todoDueText.textContent = todoDueInput.value ? Number(parts[1]) + "/" + Number(parts[2]) : "月/日";
-  todoDueClear.hidden = !todoDueInput.value; // 「×」は、日付を選んだときだけ
+  scheduleTimeButton.textContent = scheduleTimeInput.value || "--:--";
+  todoDueButton.textContent = todoDueInput.value ? Number(parts[1]) + "/" + Number(parts[2]) : "月/日";
 }
-
-// 「×」：選んだ期限を消す（端末のカレンダーで消せない場合があるため）
-todoDueClear.addEventListener("click", function () {
-  todoDueInput.value = "";
-  showDueText();
-});
-todoDueInput.addEventListener("input", showDueText);
-todoDueInput.addEventListener("change", showDueText);
-
-// 欄のどこを押しても、時計・カレンダーが開くようにする
-[scheduleTimeInput, todoDueInput].forEach(function (input) {
-  input.addEventListener("click", function () {
-    try {
-      input.showPicker();
-    } catch (error) {
-      // 対応していない端末では、標準の動きのまま
-    }
-  });
-});
 
 // 時刻・期限の欄を空にする
 function clearWhenInputs() {
   scheduleTimeInput.value = "";
   todoDueInput.value = "";
-  showDueText();
+  showWhenButtons();
 }
+
+// ----- 時刻・期限を選ぶ画面 -----
+//   削除       : 選んだ値を消して閉じる
+//   キャンセル : 何も変えずに閉じる
+//   OK         : 画面で選んだ値を入れて閉じる
+const picker = document.getElementById("picker");
+const pickerTitle = document.getElementById("picker-title");
+const pickerBody = document.getElementById("picker-body");
+const pickerOk = document.getElementById("picker-ok");
+let pickerInput = null; // 値を入れる欄
+let pickerValue = "";   // 画面で選んでいる途中の値
+
+// 画面の中の、押して選ぶマス
+function createCell(text, selected, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = selected ? "cell selected" : "cell";
+  button.textContent = text;
+  button.setAttribute("aria-pressed", String(selected));
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function createGrid(columns) {
+  const grid = document.createElement("div");
+  grid.className = "picker-grid";
+  grid.style.gridTemplateColumns = "repeat(" + columns + ", 1fr)";
+  return grid;
+}
+
+function createPickerLabel(text) {
+  const p = document.createElement("p");
+  p.className = "picker-label";
+  p.textContent = text;
+  return p;
+}
+
+// パソコン（マウスを使う端末）かどうか
+function isPc() {
+  return window.matchMedia("(pointer: fine)").matches;
+}
+
+// パソコンの時刻：「時」と「分」の縦の列をスクロールして選ぶ（分は1分きざみ）
+function renderTimeColumns() {
+  const pad = function (n) { return String(n).padStart(2, "0"); };
+  const box = document.createElement("div");
+  box.className = "time-columns";
+
+  // part : 0＝時、1＝分
+  [["時", 24, 0], ["分", 60, 1]].forEach(function (setting) {
+    const name = setting[0];
+    const count = setting[1];
+    const part = setting[2];
+
+    const column = document.createElement("div");
+    column.className = "time-column";
+
+    for (let n = 0; n < count; n++) {
+      const selected = pickerValue !== "" && pickerValue.split(":")[part] === pad(n);
+      column.appendChild(createCell(pad(n), selected, function () {
+        // 片方だけ選んだときは、もう片方は "00"
+        const parts = pickerValue ? pickerValue.split(":") : ["00", "00"];
+        parts[part] = pad(n);
+        pickerValue = parts.join(":");
+        markSelectedTime(box);
+      }));
+    }
+
+    const wrap = document.createElement("div");
+    wrap.append(createPickerLabel(name), column);
+    box.appendChild(wrap);
+  });
+
+  pickerBody.replaceChildren(box);
+  pickerOk.disabled = !pickerValue;
+}
+
+// 選んでいる時と分に色を付ける（スクロールの位置が戻らないように、描き直さない）
+function markSelectedTime(box) {
+  const parts = pickerValue.split(":");
+  box.querySelectorAll(".time-column").forEach(function (column, part) {
+    Array.from(column.children).forEach(function (cell) {
+      const selected = cell.textContent === parts[part];
+      cell.classList.toggle("selected", selected);
+      cell.setAttribute("aria-pressed", String(selected));
+    });
+  });
+  pickerOk.disabled = false;
+}
+
+// スマホの時刻：時と分の一覧（分は5分きざみ）
+function renderTimePicker() {
+  const parts = pickerValue ? pickerValue.split(":") : ["", ""];
+  const pad = function (n) { return String(n).padStart(2, "0"); };
+
+  const hours = createGrid(6);
+  for (let h = 0; h < 24; h++) {
+    hours.appendChild(createCell(String(h), parts[0] === pad(h), function () {
+      pickerValue = pad(h) + ":" + (parts[1] || "00");
+      renderTimePicker();
+    }));
+  }
+
+  const minutes = createGrid(6);
+  for (let m = 0; m < 60; m += 5) {
+    const cell = createCell(pad(m), parts[1] === pad(m), function () {
+      pickerValue = parts[0] + ":" + pad(m);
+      renderTimePicker();
+    });
+    cell.disabled = !parts[0]; // 分は、時を選んでから
+    minutes.appendChild(cell);
+  }
+
+  pickerBody.replaceChildren(createPickerLabel("時"), hours, createPickerLabel("分"), minutes);
+  pickerOk.disabled = !pickerValue;
+}
+
+// 期限：カレンダー（日曜日始まり。年は出さない）
+function renderDatePicker(month) {
+  const year = month.getFullYear();
+  const m = month.getMonth();
+
+  const nav = document.createElement("div");
+  nav.className = "picker-month";
+  const title = document.createElement("span");
+  title.textContent = (m + 1) + "月";
+  const prev = createCell("◀", false, function () { renderDatePicker(new Date(year, m - 1, 1)); });
+  prev.setAttribute("aria-label", "前の月");
+  const next = createCell("▶", false, function () { renderDatePicker(new Date(year, m + 1, 1)); });
+  next.setAttribute("aria-label", "次の月");
+  nav.append(prev, title, next);
+
+  const grid = createGrid(7);
+  ["日", "月", "火", "水", "木", "金", "土"].forEach(function (name) {
+    const head = document.createElement("span");
+    head.className = "weekday";
+    head.textContent = name;
+    grid.appendChild(head);
+  });
+  for (let i = 0; i < new Date(year, m, 1).getDay(); i++) {
+    grid.appendChild(document.createElement("span"));
+  }
+  const lastDate = new Date(year, m + 1, 0).getDate();
+  for (let d = 1; d <= lastDate; d++) {
+    const key = toDateKey(new Date(year, m, d));
+    const cell = createCell(String(d), pickerValue === key, function () {
+      pickerValue = key;
+      renderDatePicker(month);
+    });
+    if (key === todayKey) {
+      cell.classList.add("today");
+    }
+    grid.appendChild(cell);
+  }
+
+  pickerBody.replaceChildren(nav, grid);
+  pickerOk.disabled = !pickerValue;
+}
+
+scheduleTimeButton.addEventListener("click", function () {
+  pickerInput = scheduleTimeInput;
+  pickerValue = pickerInput.value;
+  pickerTitle.textContent = "時刻";
+  if (isPc()) {
+    renderTimeColumns();
+    picker.showModal();
+    // 選んである時刻が、列のいちばん上に見えるようにする
+    pickerBody.querySelectorAll(".time-column").forEach(function (column) {
+      const cell = column.querySelector(".selected");
+      column.scrollTop = cell ? cell.offsetTop - column.offsetTop : 0;
+    });
+  } else {
+    renderTimePicker();
+    picker.showModal();
+  }
+});
+
+todoDueButton.addEventListener("click", function () {
+  pickerInput = todoDueInput;
+  pickerValue = pickerInput.value;
+  pickerTitle.textContent = "期限";
+  // 選んである月（なければ、見ている日の月）から開く
+  const parts = (pickerValue || currentDate).split("-");
+  renderDatePicker(new Date(Number(parts[0]), Number(parts[1]) - 1, 1));
+  picker.showModal();
+});
+
+function closePicker(newValue) {
+  if (newValue !== undefined) {
+    pickerInput.value = newValue;
+    showWhenButtons();
+  }
+  picker.close();
+}
+
+document.getElementById("picker-delete").addEventListener("click", function () { closePicker(""); });
+document.getElementById("picker-cancel").addEventListener("click", function () { closePicker(); });
+pickerOk.addEventListener("click", function () { closePicker(pickerValue); });
+// 画面の外（暗い部分）を押したら、キャンセルと同じ
+picker.addEventListener("click", function (event) {
+  if (event.target === picker) {
+    closePicker();
+  }
+});
 
 // 入力フォームの共通の動き
 //   onAdd     : 入力された文字（と、時刻・期限）を受け取って、データに足す処理
@@ -878,6 +1064,7 @@ function recordHistory(replace) {
 
 window.addEventListener("popstate", function (event) {
   const state = event.state;
+  picker.close(); // 時刻・期限を選ぶ画面が開いていたら閉じる
   // ログインしていない画面では、何もしない
   if (!state || appScreen.hidden) {
     return;
@@ -1176,6 +1363,7 @@ function setSyncStatus(text) {
 }
 
 function showLogin() {
+  picker.close();
   appScreen.hidden = true;
   loginScreen.hidden = false;
 }

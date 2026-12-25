@@ -43,8 +43,6 @@ hr {
 input[type="text"],
 input[type="email"],
 input[type="password"],
-input[type="time"],
-input[type="date"],
 textarea {
   width: 100%;
   padding: 12px 14px;
@@ -308,64 +306,128 @@ main form button {
   white-space: nowrap;
 }
 
-.when-field input[type="time"] {
-  width: 7.2em;
-  padding: 0 8px;
-  height: 46px;
-}
-
-.date-box {
+/* 時刻・期限を選ぶ画面を開くボタン（入力欄と同じ見た目） */
+main form .pick-button {
   width: 4.6em;
   height: 46px;
-}
-
-/* 期限の欄：「月/日」の表示の上に、透明な日付欄を重ねる */
-.date-box {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  padding: 0;
   border: 1px solid var(--line);
-  border-radius: 10px;
   background: var(--white);
   color: var(--text);
   font-size: 1rem;
 }
 
-.date-box:focus-within {
-  outline: 3px solid var(--green-light);
+main form .pick-button:hover {
   border-color: var(--green-main);
 }
 
-.date-box input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
+/* 時刻・期限を選ぶ画面（下に「削除」「キャンセル」「OK」） */
+#picker {
+  width: min(340px, calc(100vw - 24px));
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--text);
 }
 
-/* 期限を選んだあと：欄を少し広げて、右に「×」を出す（透明な日付欄より手前に置く） */
-.date-box:has(button:not([hidden])) {
-  width: auto;
-  justify-content: flex-start;
-  gap: 2px;
-  padding: 0 0 0 8px;
+#picker::backdrop {
+  background: rgba(0, 0, 0, 0.35);
 }
 
-main form .date-box button {
-  position: relative;
-  z-index: 1;
-  align-self: stretch;
-  padding: 0 8px;
-  background: transparent;
+#picker h2 {
+  margin: 0 0 8px;
+}
+
+.picker-label {
+  margin: 8px 0 4px;
   color: var(--text-sub);
-  font-size: 1.1rem;
+  font-size: 0.85rem;
 }
 
-main form .date-box button:hover {
+.picker-month {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-weight: bold;
+}
+
+.picker-grid {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+
+.weekday {
+  color: var(--text-sub);
+  font-size: 0.8rem;
+}
+
+#picker .cell {
+  min-width: 0;
+  padding: 7px 0;
+  border: 1px solid transparent;
+  background: var(--green-bg);
+  color: var(--text);
+}
+
+#picker .picker-month .cell {
+  padding: 6px 16px;
+}
+
+#picker .cell.today {
+  border-color: var(--green-dark);
+}
+
+#picker .cell.selected {
+  background: var(--green-dark);
+  color: var(--white);
+}
+
+#picker .cell:disabled {
+  color: var(--line);
+  cursor: default;
+}
+
+/* パソコンの時刻：時と分の縦の列 */
+.time-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  text-align: center;
+}
+
+.time-column {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 240px;
+  overflow-y: auto;
+}
+
+#picker .time-column .cell {
+  flex-shrink: 0;
+}
+
+.picker-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.picker-actions button {
+  padding: 8px 14px;
+}
+
+#picker-delete {
+  margin-right: auto;
+}
+
+#picker-delete,
+#picker-cancel {
+  background: transparent;
   color: var(--green-dark);
+  border: 1px solid var(--line);
 }
 
 /* 行が長くても、チェックボックスは小さくせず、「削除」は折り返さない */
@@ -849,23 +911,7 @@ button.day-heading:hover {
     font-size: 0.8rem;
   }
 
-  .when-field input[type="time"] {
-    width: 6.4em;
-    padding: 0 4px;
-  }
-
-  .date-box {
+  main form .pick-button {
     width: 3.8em;
-  }
-}
-
-/* さらに狭い画面と、2列でカードが狭くなる幅：時計のマークを省く（欄を押せば、時計は開く） */
-@media (max-width: 380px), (min-width: 721px) and (max-width: 860px) {
-  .when-field input[type="time"] {
-    width: 4.6em;
-  }
-
-  .when-field input[type="time"]::-webkit-calendar-picker-indicator {
-    display: none;
   }
 }

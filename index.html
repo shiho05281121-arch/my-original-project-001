@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hibi Note</title>
-  <link rel="stylesheet" href="style.css?v=20261227c">
+  <link rel="stylesheet" href="style.css?v=20261227d">
 </head>
 <body>
 
@@ -115,7 +115,11 @@
       </div>
       <form id="schedule-form">
         <input type="text" id="schedule-input" placeholder="予定を入力">
-        <label class="when-field"><input type="time" id="schedule-time" aria-label="始まる時刻"> ～</label>
+        <div class="when-field">
+          <button type="button" id="schedule-time-button" class="pick-button" aria-label="始まる時刻を選ぶ">--:--</button>
+          <input type="hidden" id="schedule-time">
+          ～
+        </div>
         <button type="submit">追加</button>
       </form>
 
@@ -134,15 +138,11 @@
       </div>
       <form id="todo-form">
         <input type="text" id="todo-input" placeholder="やることを入力">
-        <label class="when-field">
-          <!-- 標準の日付欄は「年」を消せないので、「月/日」の表示の上に、透明な日付欄を重ねる -->
-          <span class="date-box">
-            <span id="todo-due-text" aria-hidden="true">月/日</span>
-            <input type="date" id="todo-due" aria-label="期限の日付">
-            <!-- 選んだ日付を消すボタン（日付を選んだときだけ出る） -->
-            <button type="button" id="todo-due-clear" aria-label="期限を消す" hidden>×</button>
-          </span>
-          期限</label>
+        <div class="when-field">
+          <button type="button" id="todo-due-button" class="pick-button" aria-label="期限の日付を選ぶ">月/日</button>
+          <input type="hidden" id="todo-due">
+          期限
+        </div>
         <button type="submit">追加</button>
       </form>
 
@@ -180,11 +180,22 @@
 
   </main>
 
+  <!-- 時刻・期限を選ぶ画面（どの端末でも同じ見た目になるように、自作） -->
+  <dialog id="picker" aria-labelledby="picker-title">
+    <h2 id="picker-title"></h2>
+    <div id="picker-body"></div>
+    <div class="picker-actions">
+      <button type="button" id="picker-delete">削除</button>
+      <button type="button" id="picker-cancel">キャンセル</button>
+      <button type="button" id="picker-ok">OK</button>
+    </div>
+  </dialog>
+
   </div><!-- /app-screen -->
 
   <!-- 設定（SupabaseのURLとキー）→ Supabase本体 → アプリの動き、の順に読み込む -->
-  <script src="config.js?v=20261227c"></script>
+  <script src="config.js?v=20261227d"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js?v=20261227c"></script>
+  <script src="script.js?v=20261227d"></script>
 </body>
 </html>
