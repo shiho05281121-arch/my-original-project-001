@@ -230,6 +230,27 @@ header button:hover {
   background: var(--green-light);
 }
 
+/* 「ホーム」「カレンダー」：アイコンと文字を横に並べる */
+#home-button,
+#calendar-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* 線画のアイコン。線の色は、ボタンの文字と同じ */
+.header-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* ===== ホーム画面：中身 ===== */
 main {
   max-width: 1000px;
@@ -596,6 +617,28 @@ input[type="checkbox"] {
   header button {
     padding: 6px 10px;
     font-size: 0.8rem;
+  }
+
+  /* スマホは、「ホーム」「カレンダー」をアイコンだけにする */
+  #home-button,
+  #calendar-button {
+    min-width: 44px; /* 指で押しやすい大きさ */
+    min-height: 36px;
+  }
+
+  .header-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* 文字は見えなくする（読み上げソフトには残す） */
+  .header-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
