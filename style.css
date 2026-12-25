@@ -1029,3 +1029,52 @@ button.day-heading:hover {
     min-width: 40px;
   }
 }
+
+/* ===== パソコンの広い画面：4つのカードを、横1列に並べる ===== */
+/* 左から、今日の予定 → ToDo → 今日の日記 → 達成記録 */
+@media (min-width: 1280px) {
+  main {
+    max-width: 1500px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 17px;
+    padding-left: 21px;
+    padding-right: 21px;
+  }
+
+  main nav {
+    margin-top: 15px; /* 日付の行を下げる */
+  }
+
+  main section {
+    padding: 25px 19px;
+    margin-top: 28px; /* 日付の行との間を45pxに（すき間17px＋28px） */
+  }
+
+  /* 1枚の幅が狭くなるので、入力の1列が収まるように詰める */
+  main form {
+    gap: 4px;
+  }
+
+  #schedule-form input[type="text"],
+  #todo-form input[type="text"],
+  #achievement-input {
+    min-width: 0;
+    padding: 12px 5px;
+    font-size: 0.85rem;
+  }
+
+  main form button {
+    padding: 10px;
+    font-size: 0.85rem;
+  }
+
+  main form .pick-button {
+    width: 3.8em;
+    font-size: 0.85rem;
+  }
+
+  .when-field {
+    gap: 2px;
+    font-size: 0.8rem;
+  }
+}
