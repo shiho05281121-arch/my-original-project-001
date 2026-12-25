@@ -777,9 +777,10 @@ input[type="checkbox"] {
 .mark-schedule.incomplete,
 .mark-todo.incomplete { background: #d93025; }
 
-/* カレンダーの上の、マークの説明 */
+/* カレンダーの枠の下の、マークの説明 */
 .calendar-legend {
-  margin-bottom: 12px;
+  margin-top: 12px;
+  padding: 0 4px;
   font-size: 0.85rem;
   text-align: left;
 }
