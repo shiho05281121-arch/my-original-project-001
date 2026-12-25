@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hibi Note</title>
-  <link rel="stylesheet" href="style.css?v=20261226a">
+  <link rel="stylesheet" href="style.css?v=20261227b">
 </head>
 <body>
 
@@ -115,6 +115,7 @@
       </div>
       <form id="schedule-form">
         <input type="text" id="schedule-input" placeholder="予定を入力">
+        <label class="when-field"><input type="time" id="schedule-time" aria-label="始まる時刻"> ～</label>
         <button type="submit">追加</button>
       </form>
 
@@ -133,6 +134,13 @@
       </div>
       <form id="todo-form">
         <input type="text" id="todo-input" placeholder="やることを入力">
+        <label class="when-field">
+          <!-- 標準の日付欄は「年」を消せないので、「月/日」の表示の上に、透明な日付欄を重ねる -->
+          <span class="date-box">
+            <span id="todo-due-text" aria-hidden="true">月/日</span>
+            <input type="date" id="todo-due" aria-label="期限の日付">
+          </span>
+          期限</label>
         <button type="submit">追加</button>
       </form>
 
@@ -173,8 +181,8 @@
   </div><!-- /app-screen -->
 
   <!-- 設定（SupabaseのURLとキー）→ Supabase本体 → アプリの動き、の順に読み込む -->
-  <script src="config.js?v=20261226a"></script>
+  <script src="config.js?v=20261227b"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js?v=20261226a"></script>
+  <script src="script.js?v=20261227b"></script>
 </body>
 </html>

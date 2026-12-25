@@ -39,6 +39,31 @@ function formatShortDateKey(key) {
   return Number(parts[1]) + "月" + Number(parts[2]) + "日";
 }
 
+// 予定の時刻・ToDoの期限を、画面に出す文字にする（どちらもなければ、空の文字）
+//   "09:30" → "9時30分～"　／　"2026-12-31" → "12月31日期限"（年は出さない）
+function formatWhen(item) {
+  if (item.time) {
+    const parts = item.time.split(":");
+    return Number(parts[0]) + "時" + parts[1] + "分～";
+  }
+  if (item.due) {
+    return formatShortDateKey(item.due) + "期限";
+  }
+  return "";
+}
+
+// 時刻・期限の表示の部品を作る（なければ null）
+function createWhen(item) {
+  const text = formatWhen(item);
+  if (!text) {
+    return null;
+  }
+  const span = document.createElement("span");
+  span.className = "when";
+  span.textContent = text;
+  return span;
+}
+
 let todayKey = toDateKey(new Date()); // 今日
 let currentDate = todayKey;            // 今、画面に出している日付
 
@@ -51,8 +76,9 @@ const LEGACY_KEY = "hibi-note-data";
 let storageKey = LEGACY_KEY;
 
 // 1日ぶんの、空のデータ
-//   schedule     : 予定   [{ id, text, done, originId, carriedFrom }]
-//   todo         : ToDo   [{ id, text, done, originId, carriedFrom }]
+//   schedule     : 予定   [{ id, text, done, time, originId, carriedFrom }]
+//   todo         : ToDo   [{ id, text, done, due, originId, carriedFrom }]
+//                  （time は始まる時刻 "09:30"、due は期限の日付 "2026-12-31"。入力したときだけ入る）
 //                  （originId と carriedFrom は、前の日の未完了から作ったコピーにだけ入る。
 //                    originId＝元の行の目印、carriedFrom＝最初に入力した日）
 //   achievements : 手動で書いた達成記録 [{ id, text }]
@@ -255,13 +281,21 @@ function carryOverUnfinished() {
             return;
           }
 
-          carried.push({
+          const copy = {
             id: createId(),
             originId: originOf(item),
             text: item.text,
             done: false,
             carriedFrom: item.carriedFrom || key // 最初に入力した日
-          });
+          };
+          // 時刻・期限も引き継ぐ
+          if (item.time) {
+            copy.time = item.time;
+          }
+          if (item.due) {
+            copy.due = item.due;
+          }
+          carried.push(copy);
         });
 
         // 次の日の一覧の先頭に並べる
@@ -359,15 +393,24 @@ function renderChecklist(key, listEl, doneListEl) {
       renderAll();
     });
 
+    // 文字・時刻（期限）・持ち越しの印は、ひとまとめにする（長いときは折り返す）
+    const body = document.createElement("div");
+    body.className = "item-body";
+    body.appendChild(label);
+    const when = createWhen(item);
+    if (when) {
+      body.appendChild(when);
+    }
+
     li.appendChild(checkbox);
-    li.appendChild(label);
+    li.appendChild(body);
 
     // 持ち越してきたものには、元の日付を小さく表示する
     if (item.carriedFrom) {
       const carried = document.createElement("span");
       carried.className = "carried";
       carried.textContent = "（" + formatShortDateKey(item.carriedFrom) + "未完了）";
-      li.appendChild(carried);
+      body.appendChild(carried);
     }
 
     li.appendChild(deleteButton);
@@ -460,9 +503,40 @@ function renderAll() {
 
 // ===== 5. 追加フォーム =====
 
+const scheduleTimeInput = document.getElementById("schedule-time");
+const todoDueInput = document.getElementById("todo-due");
+const todoDueText = document.getElementById("todo-due-text");
+
+// 期限の欄の表示（年は出さない）。選んでいなければ「月/日」
+function showDueText() {
+  const parts = todoDueInput.value.split("-");
+  todoDueText.textContent = todoDueInput.value ? Number(parts[1]) + "/" + Number(parts[2]) : "月/日";
+}
+todoDueInput.addEventListener("input", showDueText);
+todoDueInput.addEventListener("change", showDueText);
+
+// 欄のどこを押しても、時計・カレンダーが開くようにする
+[scheduleTimeInput, todoDueInput].forEach(function (input) {
+  input.addEventListener("click", function () {
+    try {
+      input.showPicker();
+    } catch (error) {
+      // 対応していない端末では、標準の動きのまま
+    }
+  });
+});
+
+// 時刻・期限の欄を空にする
+function clearWhenInputs() {
+  scheduleTimeInput.value = "";
+  todoDueInput.value = "";
+  showDueText();
+}
+
 // 入力フォームの共通の動き
-//   onAdd : 入力された文字を受け取って、データに足す処理
-function setupForm(formId, inputId, onAdd) {
+//   onAdd     : 入力された文字（と、時刻・期限）を受け取って、データに足す処理
+//   whenInput : 時刻・期限の欄（ないフォームでは省く）。未入力でも追加できる
+function setupForm(formId, inputId, onAdd, whenInput) {
   const form = document.getElementById(formId);
   const input = document.getElementById(inputId);
 
@@ -476,23 +550,34 @@ function setupForm(formId, inputId, onAdd) {
       return;
     }
 
-    onAdd(text);
+    onAdd(text, whenInput ? whenInput.value : "");
     saveData();
     renderAll();
 
     // 入力欄を空にして、続けて入力できるようにする
     input.value = "";
+    if (whenInput) {
+      clearWhenInputs();
+    }
     input.focus();
   });
 }
 
-setupForm("schedule-form", "schedule-input", function (text) {
-  getDay().schedule.push({ id: createId(), text: text, done: false });
-});
+setupForm("schedule-form", "schedule-input", function (text, time) {
+  const item = { id: createId(), text: text, done: false };
+  if (time) {
+    item.time = time;
+  }
+  getDay().schedule.push(item);
+}, scheduleTimeInput);
 
-setupForm("todo-form", "todo-input", function (text) {
-  getDay().todo.push({ id: createId(), text: text, done: false });
-});
+setupForm("todo-form", "todo-input", function (text, due) {
+  const item = { id: createId(), text: text, done: false };
+  if (due) {
+    item.due = due;
+  }
+  getDay().todo.push(item);
+}, todoDueInput);
 
 setupForm("achievement-form", "achievement-input", function (text) {
   getDay().achievements.push({ id: createId(), text: text });
@@ -582,6 +667,7 @@ function showDate() {
   ["schedule-input", "todo-input", "achievement-input"].forEach(function (id) {
     document.getElementById(id).value = "";
   });
+  clearWhenInputs();
 
   clearTimeout(diaryMessageTimer);
   renderAll();
@@ -872,6 +958,10 @@ function renderChecklistPage(listName, bodyEl) {
 
       li.appendChild(checkbox);
       li.appendChild(label);
+      const when = createWhen(item);
+      if (when) {
+        li.appendChild(when);
+      }
 
       // 持ち越されていて、まだ済んでいないものには、赤い「未完了」を付ける
       if (isStillUnfinished(item)) {
