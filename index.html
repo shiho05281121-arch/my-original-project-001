@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hibi Note</title>
-  <link rel="stylesheet" href="style.css?v=20261227x">
+  <link rel="stylesheet" href="style.css?v=20261228a">
 </head>
 <body>
 
@@ -229,6 +229,7 @@
       </div>
       <button type="button" id="diary-save">保存</button>
       <button type="button" id="diary-edit">編集</button>
+      <button type="button" id="diary-delete">削除</button>
       <span id="diary-message" class="message"></span>
     </section>
 
@@ -258,6 +259,15 @@
     </div>
   </dialog>
 
+  <!-- 日記を削除する前の確認 -->
+  <dialog id="diary-delete-dialog" aria-labelledby="diary-delete-text">
+    <p id="diary-delete-text"></p>
+    <div class="withdraw-actions">
+      <button type="button" id="diary-delete-ok">削除する</button>
+      <button type="button" id="diary-delete-cancel" autofocus>キャンセル</button>
+    </div>
+  </dialog>
+
   <!-- 退会の確認（間違えて退会しないように、削除の前に表示する） -->
   <dialog id="withdraw-dialog" aria-labelledby="withdraw-text">
     <p id="withdraw-text">退会するとこのアカウントのデータがすべて削除されます。問題なければ「退会する」を押してください。</p>
@@ -271,8 +281,8 @@
   </div><!-- /app-screen -->
 
   <!-- 設定（SupabaseのURLとキー）→ Supabase本体 → アプリの動き、の順に読み込む -->
-  <script src="config.js?v=20261227x"></script>
+  <script src="config.js?v=20261228a"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js?v=20261227x"></script>
+  <script src="script.js?v=20261228a"></script>
 </body>
 </html>

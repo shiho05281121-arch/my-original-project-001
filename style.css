@@ -962,7 +962,8 @@ button.day-heading:hover {
 }
 
 /* ===== 退会 ===== */
-#withdraw-dialog {
+#withdraw-dialog,
+#diary-delete-dialog {
   width: min(360px, calc(100vw - 24px));
   padding: 20px;
   border: 1px solid var(--line);
@@ -970,11 +971,13 @@ button.day-heading:hover {
   color: var(--text);
 }
 
-#withdraw-dialog::backdrop {
+#withdraw-dialog::backdrop,
+#diary-delete-dialog::backdrop {
   background: rgba(0, 0, 0, 0.35);
 }
 
-#withdraw-dialog p {
+#withdraw-dialog p,
+#diary-delete-dialog p {
   margin: 0 0 12px;
 }
 
@@ -994,11 +997,13 @@ button.day-heading:hover {
 }
 
 /* 「退会する」は赤、「キャンセル」は控えめに */
-#withdraw-ok {
+#withdraw-ok,
+#diary-delete-ok {
   background: #d93025;
 }
 
-#withdraw-cancel {
+#withdraw-cancel,
+#diary-delete-cancel {
   background: transparent;
   color: var(--green-dark);
   border: 1px solid var(--line);

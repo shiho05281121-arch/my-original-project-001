@@ -86,6 +86,7 @@ let storageKey = LEGACY_KEY;
 //   diaryDraft   : 日記の一時保存（書いている途中の文字。なければ null）
 //   answers      : 「質問に答える日記」の答え [答え1, 答え2, 答え3]（「保存」を押した文字。なければ、項目なし）
 //   answersDraft : その一時保存（なければ、項目なし）
+//   diaryAt / answersAt : 日記を最後に書いた時刻（削除より後に書いたものは、消さないために使う）
 function emptyDay() {
   return { schedule: [], todo: [], achievements: [], diary: "", diaryDraft: null };
 }
@@ -119,6 +120,9 @@ function parseData(rawData) {
       if (!Array.isArray(saved.cards)) {
         saved.cards = [];
       }
+      if (!Array.isArray(saved.erased)) {
+        saved.erased = [];
+      }
       // 日記の形式の記録がないときは、自由に書ける日記
       if (saved.diaryType !== "qa") {
         saved.diaryType = "free";
@@ -137,12 +141,12 @@ function parseData(rawData) {
 
       const days = {};
       days[todayKey] = day;
-      return { days: days, dropped: [], cards: [], diaryType: "free" };
+      return { days: days, dropped: [], erased: [], cards: [], diaryType: "free" };
     }
   } catch (error) {
     // 保存データが壊れていた場合は、空から始める
   }
-  return { days: {}, dropped: [], cards: [], diaryType: "free" };
+  return { days: {}, dropped: [], erased: [], cards: [], diaryType: "free" };
 }
 
 // 今のデータを保存する（空の日は保存しない）
@@ -166,6 +170,7 @@ function saveData() {
 function setData(newData) {
   data.days = newData.days;
   data.dropped = newData.dropped;
+  data.erased = newData.erased || [];
   data.cards = newData.cards || [];
   data.diaryType = newData.diaryType || "free";
 }
@@ -176,10 +181,94 @@ function createId() {
 }
 
 // データ本体： { days: { "2026-12-21": 1日ぶんのデータ, ... }, dropped: [削除された予定・ToDoの目印, ...],
+//               erased: [完全に消した予定・ToDo・達成記録の目印（文字は残さない）],
 //               cards: [ホーム画面に表示するカード（設定画面で選んだもの）],
 //               diaryType: 日記の形式（"free" 自由に書ける／"qa" 質問に答える） }
 // （中身は、ログイン後やページを開いたときに setData で入れる）
-const data = { days: {}, dropped: [], cards: [], diaryType: "free" };
+const data = { days: {}, dropped: [], erased: [], cards: [], diaryType: "free" };
+
+// ----- 削除したものを、完全に消す -----
+//   消すのは文字などの中身すべて。残すのは、意味のない目印（id）だけ
+//   （ほかの端末の古いデータから、復活しないようにするため）
+
+// まだサーバーに届いていない削除の目印を、この端末に覚えておく名前
+function pendingEraseKey() {
+  return "hibi-note-erase:" + (currentUser ? currentUser.id : "");
+}
+
+function pendingErases() {
+  try {
+    return JSON.parse(localStorage.getItem(pendingEraseKey())) || [];
+  } catch (error) {
+    return [];
+  }
+}
+
+// 日記の削除の目印は "diary|日付|形式|削除した時刻"
+//   その時刻より前に書いた内容だけを消す（削除のあとに書き直したものは残す）
+function purgeDiary(mark) {
+  const parts = mark.split("|");
+  const day = data.days[parts[1]];
+  const isQa = parts[2] === "qa";
+  if (!day || ((isQa ? day.answersAt : day.diaryAt) || 0) > Number(parts[3])) {
+    return false;
+  }
+  if (isQa) {
+    const had = Boolean(day.answers || day.answersDraft);
+    delete day.answers;
+    delete day.answersDraft;
+    delete day.answersAt;
+    return had;
+  }
+  const had = day.diary !== "" || Boolean(day.diaryDraft);
+  day.diary = "";
+  day.diaryDraft = null;
+  delete day.diaryAt;
+  return had;
+}
+
+// ids を「消したもの」に加えて、すべての日から取り除く（何か取り除いたら true）
+//   以前に削除した予定・ToDo（dropped）の残りも、ここで一緒に消す
+function purgeErased(ids) {
+  ids.forEach(function (id) {
+    if (data.erased.indexOf(id) === -1) {
+      data.erased.push(id);
+    }
+  });
+
+  let changed = false;
+  Object.keys(data.days).forEach(function (key) {
+    const day = data.days[key];
+    ["schedule", "todo", "achievements"].forEach(function (listName) {
+      const kept = day[listName].filter(function (item) {
+        return data.erased.indexOf(originOf(item)) === -1 && data.dropped.indexOf(originOf(item)) === -1;
+      });
+      if (kept.length !== day[listName].length) {
+        day[listName] = kept;
+        changed = true;
+      }
+    });
+  });
+  data.erased.forEach(function (mark) {
+    if (mark.indexOf("diary|") === 0 && purgeDiary(mark)) {
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+// 「削除」ボタンの処理：すべての日から消して、すぐにサーバーへも送る
+function eraseItem(id) {
+  if (currentUser) {
+    localStorage.setItem(pendingEraseKey(), JSON.stringify(pendingErases().concat(id)));
+  }
+  purgeErased([id]);
+  saveData();   // この端末の控えは、ここで上書きされる
+  pushRemote(); // 閉じられる前に送る
+  renderAll();
+  renderCalendar();
+  renderLists();
+}
 
 // 予定・ToDo の「同じもの」を見分ける目印
 //   最初に入力した行の id が目印。翌日以降のコピーにも同じ目印（originId）を持たせる
@@ -402,15 +491,8 @@ function renderChecklist(key, listEl, doneListEl) {
     deleteButton.type = "button";
     deleteButton.textContent = "削除";
     deleteButton.addEventListener("click", function () {
-      // 削除したものは、翌日以降にも出さない
-      data.dropped.push(originOf(item));
-
-      const day = getDay();
-      day[key] = day[key].filter(function (other) {
-        return other.id !== item.id;
-      });
-      saveData();
-      renderAll();
+      // 持ち越した分も含めて、すべての日から完全に消す
+      eraseItem(originOf(item));
     });
 
     // 文字・時刻（期限）・持ち越しの印は、ひとまとめにする（長いときは折り返す）
@@ -496,12 +578,7 @@ function renderAchievements() {
     deleteButton.type = "button";
     deleteButton.textContent = "削除";
     deleteButton.addEventListener("click", function () {
-      const current = getDay();
-      current.achievements = current.achievements.filter(function (other) {
-        return other.id !== item.id;
-      });
-      saveData();
-      renderAll();
+      eraseItem(item.id);
     });
 
     li.appendChild(label);
@@ -802,6 +879,7 @@ setupForm("achievement-form", "achievement-input", function (text) {
 const diaryInput = document.getElementById("diary-input");
 const diarySaveButton = document.getElementById("diary-save");
 const diaryEditButton = document.getElementById("diary-edit");
+const diaryDeleteButton = document.getElementById("diary-delete");
 const diaryMessage = document.getElementById("diary-message");
 const diaryWarning = document.getElementById("diary-warning");
 
@@ -827,6 +905,35 @@ function qaValues() {
 function hasText(answers) {
   return answers.some(function (answer) { return answer !== ""; });
 }
+
+// 消すものがないときは、「削除」を押せないようにする
+function updateDiaryDelete() {
+  const day = getDay();
+  diaryDeleteButton.disabled = data.diaryType === "qa"
+    ? !(day.answers || day.answersDraft)
+    : !(day.diary || day.diaryDraft);
+}
+
+// --- 「削除」ボタン：確認してから、出している日の、出している形式の日記を完全に消す ---
+const diaryDeleteDialog = document.getElementById("diary-delete-dialog");
+let diaryDeleteTarget = null; // 確認を出したときの日付と形式（確認中に日付が変わっても、別の日を消さない）
+
+diaryDeleteButton.addEventListener("click", function () {
+  diaryDeleteTarget = { date: currentDate, type: data.diaryType };
+  document.getElementById("diary-delete-text").textContent =
+    formatDateKey(currentDate) + "の日記を削除します。削除すると元に戻せません。";
+  diaryDeleteDialog.showModal();
+});
+
+document.getElementById("diary-delete-cancel").addEventListener("click", function () {
+  diaryDeleteDialog.close(); // 何も消さない
+});
+
+document.getElementById("diary-delete-ok").addEventListener("click", function () {
+  diaryDeleteDialog.close();
+  eraseItem(["diary", diaryDeleteTarget.date, diaryDeleteTarget.type, Date.now()].join("|"));
+  showDiary();
+});
 
 // 出している日の日記を、画面に表示する（選んだ形式のほうを出す。もう一方の内容は、そのまま残る）
 function showDiary() {
@@ -855,12 +962,16 @@ function showDiary() {
   // 何も保存していないときは、すぐ書き始められるようにする
   diaryWarning.textContent = unsaved ? "まだ保存ボタンを押していません" : "";
   setDiaryEditing(unsaved || empty);
+  updateDiaryDelete();
 }
 
 // --- 入力するたびに、一時保存する ---
 diaryInput.addEventListener("input", function () {
-  getDay().diaryDraft = diaryInput.value;
+  const day = getDay();
+  day.diaryDraft = diaryInput.value;
+  day.diaryAt = Date.now();
   saveData();
+  updateDiaryDelete();
 });
 
 qaInputs.forEach(function (input) {
@@ -872,7 +983,9 @@ qaInputs.forEach(function (input) {
     } else {
       delete day.answersDraft; // 全部消したら、書きかけはなし
     }
+    day.answersAt = Date.now();
     saveData();
+    updateDiaryDelete();
   });
 });
 
@@ -901,6 +1014,7 @@ diarySaveButton.addEventListener("click", function () {
   }
   saveData();
 
+  updateDiaryDelete();
   diaryWarning.textContent = "";  // 注意書きを消す
   setDiaryEditing(false);         // 入力できない状態に戻す
 
@@ -1191,6 +1305,7 @@ function recordHistory(replace) {
 window.addEventListener("popstate", function (event) {
   const state = event.state;
   picker.close(); // 時刻・期限を選ぶ画面が開いていたら閉じる
+  diaryDeleteDialog.close(); // 日記の削除の確認も閉じる
   if (!withdrawing) {
     withdrawDialog.close(); // 退会の確認も閉じる
   }
@@ -1560,6 +1675,7 @@ function setSyncStatus(text) {
 function showLogin() {
   picker.close();
   withdrawDialog.close();
+  diaryDeleteDialog.close();
   appScreen.hidden = true;
   loginScreen.hidden = false;
 }
@@ -1592,9 +1708,30 @@ async function pushRemote() {
   remoteBusy = true;
   remoteDirty = false; // 送っている間にまた変更があれば、true に戻る
 
-  const sentAt = new Date();
+  const userId = currentUser.id;
+  let sentAt;
   let result;
   try {
+    // ほかの端末で消されたものが、この端末の古いデータから復活しないように、先に確かめる
+    const latest = await client.from("user_data").select("data, updated_at").eq("user_id", userId).maybeSingle();
+    if (latest.error) {
+      throw latest.error;
+    }
+    if (!currentUser || currentUser.id !== userId) {
+      remoteBusy = false;
+      return false;
+    }
+    if (latest.data && new Date(latest.data.updated_at).getTime() > lastRemoteTime) {
+      const other = parseData(latest.data.data);
+      if (purgeErased(other.erased.concat(other.dropped))) {
+        localStorage.setItem(storageKey, JSON.stringify(data));
+        renderAll();
+        showDiary();
+        renderCalendar();
+        renderLists();
+      }
+    }
+    sentAt = new Date();
     result = await client.from("user_data").upsert({
       user_id: currentUser.id,
       data: JSON.parse(JSON.stringify(data)), // この瞬間のデータのコピーを送る
@@ -1619,6 +1756,7 @@ async function pushRemote() {
   if (remoteDirty) {
     scheduleRemoteSave(); // 送っている間に、また変更があった
   } else {
+    localStorage.removeItem(pendingEraseKey()); // 削除がサーバーに届いた
     setSyncStatus("同期済み");
   }
   return true;
@@ -1654,6 +1792,9 @@ async function pullRemote() {
     setData(parseData(result.data.data));
     lastRemoteTime = remoteTime;
     localStorage.setItem(storageKey, JSON.stringify(data));
+    if (purgeErased([])) {
+      saveData(); // 削除の残りがあれば消して、サーバーにも送る
+    }
     carryOverUnfinished();
     showDate();
     setSyncStatus("同期済み");
@@ -1700,6 +1841,12 @@ async function onSignedIn(user) {
     saveData(); // サーバーに、最初のデータを送る
   }
 
+  // 前に送れなかった削除があれば、ここで消して、送り直す
+  const pending = pendingErases();
+  if (purgeErased(pending) || pending.length > 0) {
+    saveData();
+  }
+
   showApp();
   carryOverUnfinished();
   showDate();
@@ -1740,6 +1887,7 @@ async function leaveIfDeleted(userId) {
   }
 
   localStorage.removeItem(LEGACY_KEY + ":" + userId);
+  localStorage.removeItem("hibi-note-erase:" + userId);
   localStorage.removeItem(LAST_USER_KEY);
   remoteDirty = false;
   try {
@@ -2072,6 +2220,7 @@ withdrawOk.addEventListener("click", async function () {
   }
 
   localStorage.removeItem(cacheKey); // このブラウザの控えも消す
+  localStorage.removeItem(pendingEraseKey());
   localStorage.removeItem(LAST_USER_KEY); // この端末には「退会してすべてのデータを削除しました」を出す
   remoteDirty = false;
   try {
