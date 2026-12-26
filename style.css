@@ -1094,3 +1094,98 @@ button.day-heading:hover {
     font-size: 0.8rem;
   }
 }
+
+/* ===== ホーム画面のカードの表示・非表示（設定画面で選ぶ） ===== */
+main > section[hidden],
+main > nav[hidden],
+#no-cards[hidden] {
+  display: none;
+}
+
+/* カードが4枚より少なくても、1枚の幅は4枚のときのまま、中央に寄せて並べる */
+#home-page:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+#home-page > nav {
+  max-width: none;
+  padding: 0 max(0px, calc((100% - 640px) / 2)); /* 日付の行は1段使い、中身は元の幅で中央 */
+}
+
+#home-page > section {
+  flex: 0 0 calc((100% - 20px) / 2 - 0.1px); /* 2列のときの幅 */
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  #home-page > section {
+    flex-basis: 100%;
+  }
+}
+
+@media (min-width: 1280px) {
+  #home-page > section {
+    flex-basis: calc((100% - 17px * 3) / 4 - 0.1px); /* 4列のときの幅 */
+  }
+}
+
+/* 1枚も選んでいないときの案内は、画面の中央に出す */
+#no-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  width: 100%;
+  min-height: 60vh;
+  margin: 0;
+  text-align: center;
+  line-height: 1.8;
+}
+
+/* ===== 設定画面：表示するカードのチェック ===== */
+.card-choices {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.card-choices legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: bold;
+}
+
+.card-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.card-choice input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green-main);
+}
+
+.settings-note {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+}
+
+/* 「保存」は、枠の右下に置く */
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/* スクロールバーの有無で、カードの幅が変わらないように、場所を空けておく */
+html {
+  scrollbar-gutter: stable;
+}

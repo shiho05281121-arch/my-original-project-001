@@ -94,6 +94,9 @@ function isEmptyDay(day) {
     day.diary === "" && day.diaryDraft === null;
 }
 
+// ホーム画面に出せるカード（並び順も、この順）
+const CARD_IDS = ["schedule", "todo", "diary", "achievement"];
+
 // 保存されたデータを読み込む（なければ、空のデータから始める）
 //   rawData : 保存されていた文字（JSON）。ブラウザの保存場所から取り出したもの
 //   ※ 古い形（日付ごとに分ける前）のデータも、ここで今の形に直す
@@ -106,6 +109,10 @@ function parseData(rawData) {
       // 削除したものの記録がない古いデータには、空の記録を入れておく
       if (!Array.isArray(saved.dropped)) {
         saved.dropped = [];
+      }
+      // 表示するカードの記録がないときは、何も選んでいない状態にする
+      if (!Array.isArray(saved.cards)) {
+        saved.cards = [];
       }
       return saved;
     }
@@ -121,12 +128,12 @@ function parseData(rawData) {
 
       const days = {};
       days[todayKey] = day;
-      return { days: days, dropped: [] };
+      return { days: days, dropped: [], cards: [] };
     }
   } catch (error) {
     // 保存データが壊れていた場合は、空から始める
   }
-  return { days: {}, dropped: [] };
+  return { days: {}, dropped: [], cards: [] };
 }
 
 // 今のデータを保存する（空の日は保存しない）
@@ -150,6 +157,7 @@ function saveData() {
 function setData(newData) {
   data.days = newData.days;
   data.dropped = newData.dropped;
+  data.cards = newData.cards || [];
 }
 
 // 行ごとの目印（id）を作る
@@ -157,9 +165,10 @@ function createId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
-// データ本体： { days: { "2026-12-21": 1日ぶんのデータ, ... }, dropped: [削除された予定・ToDoの目印, ...] }
+// データ本体： { days: { "2026-12-21": 1日ぶんのデータ, ... }, dropped: [削除された予定・ToDoの目印, ...],
+//               cards: [ホーム画面に表示するカード（設定画面で選んだもの）] }
 // （中身は、ログイン後やページを開いたときに setData で入れる）
-const data = { days: {}, dropped: [] };
+const data = { days: {}, dropped: [], cards: [] };
 
 // 予定・ToDo の「同じもの」を見分ける目印
 //   最初に入力した行の id が目印。翌日以降のコピーにも同じ目印（originId）を持たせる
@@ -864,11 +873,55 @@ function showDate() {
   clearWhenInputs();
 
   clearTimeout(diaryMessageTimer);
+  applyCards();    // 設定で選んだカードだけを出す
   renderAll();
   showDiary();
   renderCalendar(); // カレンダーのマークも、最新のデータに合わせる
   renderLists();    // 一覧のページも、最新のデータに合わせる
 }
+
+// ----- ホーム画面に表示するカード（設定画面で選ぶ） -----
+const cardChoices = document.querySelectorAll("[data-card]"); // 設定画面のチェック欄
+
+// 選んだカードだけを表示する。1枚もないときは、日付の行も隠して、案内だけを出す
+//   ※ 隠すだけで、入力した内容は消さない
+function applyCards() {
+  let count = 0;
+  CARD_IDS.forEach(function (id) {
+    const shown = data.cards.indexOf(id) !== -1;
+    document.getElementById(id).hidden = !shown;
+    count += shown ? 1 : 0;
+  });
+  const home = document.getElementById("home-page");
+  home.querySelector("nav").hidden = count === 0;
+  document.getElementById("no-cards").hidden = count !== 0;
+}
+
+const settingsMessage = document.getElementById("settings-message");
+
+// 設定画面のチェックを、保存されている内容に合わせる（保存しないで離れた変更は、取り消される）
+function showCardChoices() {
+  cardChoices.forEach(function (box) {
+    box.checked = data.cards.indexOf(box.dataset.card) !== -1;
+  });
+  settingsMessage.textContent = "";
+}
+
+// チェックを変えただけでは、まだ反映しない（「保存」を押して反映する）
+cardChoices.forEach(function (box) {
+  box.addEventListener("change", function () {
+    settingsMessage.textContent = "";
+  });
+});
+
+document.getElementById("settings-save").addEventListener("click", function () {
+  data.cards = CARD_IDS.filter(function (id) {
+    return document.querySelector('[data-card="' + id + '"]').checked;
+  });
+  saveData(); // アカウントに保存する（ほかの端末でも同じ表示になる）
+  applyCards();
+  settingsMessage.textContent = "保存しました";
+});
 
 // 日付を切り替える
 function changeDate(days) {
@@ -1026,6 +1079,9 @@ function showPage(name, options) {
   homeButton.classList.toggle("current", name === "home");
   calendarButton.classList.toggle("current", name === "calendar");
   settingsButton.classList.toggle("current", name === "settings");
+  if (name === "settings") {
+    showCardChoices();
+  }
   // 今どのページを見ているか覚えておく（再読み込みしても、同じページに戻る）
   sessionStorage.setItem(PAGE_KEY, name);
   if (name === "calendar") {
