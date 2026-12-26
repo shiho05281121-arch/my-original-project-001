@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hibi Note</title>
-  <link rel="stylesheet" href="style.css?v=20261227v">
+  <link rel="stylesheet" href="style.css?v=20261227x">
 </head>
 <body>
 
@@ -117,6 +117,14 @@
       <label class="card-choice">
         <input type="checkbox" data-card="diary"> 今日の日記
       </label>
+      <div class="diary-types" role="radiogroup" aria-label="日記の形式">
+        <label class="card-choice">
+          <input type="radio" name="diary-type" value="free"> 自由に書ける日記
+        </label>
+        <label class="card-choice">
+          <input type="radio" name="diary-type" value="qa"> 質問に答える日記
+        </label>
+      </div>
       <label class="card-choice">
         <input type="checkbox" data-card="achievement"> 達成記録
       </label>
@@ -211,6 +219,14 @@
         <button type="button" class="list-link" data-page="diary-list">一覧</button>
       </div>
       <textarea id="diary-input" rows="5" placeholder="今日はどんな一日でしたか？"></textarea>
+      <div id="diary-qa" hidden>
+        <label for="diary-q1">・今日は何をした？</label>
+        <textarea id="diary-q1" class="qa-input" rows="3"></textarea>
+        <label for="diary-q2">・今日うれしかったことは？</label>
+        <textarea id="diary-q2" class="qa-input" rows="3"></textarea>
+        <label for="diary-q3">・明日やりたいことは？</label>
+        <textarea id="diary-q3" class="qa-input" rows="3"></textarea>
+      </div>
       <button type="button" id="diary-save">保存</button>
       <button type="button" id="diary-edit">編集</button>
       <span id="diary-message" class="message"></span>
@@ -255,8 +271,8 @@
   </div><!-- /app-screen -->
 
   <!-- 設定（SupabaseのURLとキー）→ Supabase本体 → アプリの動き、の順に読み込む -->
-  <script src="config.js?v=20261227v"></script>
+  <script src="config.js?v=20261227x"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js?v=20261227v"></script>
+  <script src="script.js?v=20261227x"></script>
 </body>
 </html>

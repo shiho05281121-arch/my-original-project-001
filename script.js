@@ -84,6 +84,8 @@ let storageKey = LEGACY_KEY;
 //   achievements : 手動で書いた達成記録 [{ id, text }]
 //   diary        : 日記の本文（「保存」を押した文字）
 //   diaryDraft   : 日記の一時保存（書いている途中の文字。なければ null）
+//   answers      : 「質問に答える日記」の答え [答え1, 答え2, 答え3]（「保存」を押した文字。なければ、項目なし）
+//   answersDraft : その一時保存（なければ、項目なし）
 function emptyDay() {
   return { schedule: [], todo: [], achievements: [], diary: "", diaryDraft: null };
 }
@@ -91,11 +93,14 @@ function emptyDay() {
 // 1日ぶんのデータが空かどうか
 function isEmptyDay(day) {
   return day.schedule.length === 0 && day.todo.length === 0 && day.achievements.length === 0 &&
-    day.diary === "" && day.diaryDraft === null;
+    day.diary === "" && day.diaryDraft === null && !day.answers && !day.answersDraft;
 }
 
 // ホーム画面に出せるカード（並び順も、この順）
 const CARD_IDS = ["schedule", "todo", "diary", "achievement"];
+
+// 「質問に答える日記」の質問（index.html のカードの質問と、そろえる）
+const DIARY_QUESTIONS = ["・今日は何をした？", "・今日うれしかったことは？", "・明日やりたいことは？"];
 
 // 保存されたデータを読み込む（なければ、空のデータから始める）
 //   rawData : 保存されていた文字（JSON）。ブラウザの保存場所から取り出したもの
@@ -114,6 +119,10 @@ function parseData(rawData) {
       if (!Array.isArray(saved.cards)) {
         saved.cards = [];
       }
+      // 日記の形式の記録がないときは、自由に書ける日記
+      if (saved.diaryType !== "qa") {
+        saved.diaryType = "free";
+      }
       return saved;
     }
 
@@ -128,12 +137,12 @@ function parseData(rawData) {
 
       const days = {};
       days[todayKey] = day;
-      return { days: days, dropped: [], cards: [] };
+      return { days: days, dropped: [], cards: [], diaryType: "free" };
     }
   } catch (error) {
     // 保存データが壊れていた場合は、空から始める
   }
-  return { days: {}, dropped: [], cards: [] };
+  return { days: {}, dropped: [], cards: [], diaryType: "free" };
 }
 
 // 今のデータを保存する（空の日は保存しない）
@@ -158,6 +167,7 @@ function setData(newData) {
   data.days = newData.days;
   data.dropped = newData.dropped;
   data.cards = newData.cards || [];
+  data.diaryType = newData.diaryType || "free";
 }
 
 // 行ごとの目印（id）を作る
@@ -166,9 +176,10 @@ function createId() {
 }
 
 // データ本体： { days: { "2026-12-21": 1日ぶんのデータ, ... }, dropped: [削除された予定・ToDoの目印, ...],
-//               cards: [ホーム画面に表示するカード（設定画面で選んだもの）] }
+//               cards: [ホーム画面に表示するカード（設定画面で選んだもの）],
+//               diaryType: 日記の形式（"free" 自由に書ける／"qa" 質問に答える） }
 // （中身は、ログイン後やページを開いたときに setData で入れる）
-const data = { days: {}, dropped: [], cards: [] };
+const data = { days: {}, dropped: [], cards: [], diaryType: "free" };
 
 // 予定・ToDo の「同じもの」を見分ける目印
 //   最初に入力した行の id が目印。翌日以降のコピーにも同じ目印（originId）を持たせる
@@ -794,34 +805,56 @@ const diaryEditButton = document.getElementById("diary-edit");
 const diaryMessage = document.getElementById("diary-message");
 const diaryWarning = document.getElementById("diary-warning");
 
+const diaryQa = document.getElementById("diary-qa");
+const qaInputs = Array.from(document.querySelectorAll(".qa-input"));
+
 // 日記の状態
 //   編集中   : 入力できる。「保存」が押せる
 //   編集中でない : 入力できない（読むだけ）。「編集」が押せる
 function setDiaryEditing(editing) {
-  diaryInput.readOnly = !editing;
-  diaryInput.tabIndex = editing ? 0 : -1; // 読むだけのときは、Tabキーでも入力欄に入れない
+  [diaryInput].concat(qaInputs).forEach(function (input) {
+    input.readOnly = !editing;
+    input.tabIndex = editing ? 0 : -1; // 読むだけのときは、Tabキーでも入力欄に入れない
+  });
   diarySaveButton.disabled = !editing;
   diaryEditButton.disabled = editing;
 }
 
-// 出している日の日記を、画面に表示する
+function qaValues() {
+  return qaInputs.map(function (input) { return input.value; });
+}
+
+function hasText(answers) {
+  return answers.some(function (answer) { return answer !== ""; });
+}
+
+// 出している日の日記を、画面に表示する（選んだ形式のほうを出す。もう一方の内容は、そのまま残る）
 function showDiary() {
   const day = getDay();
-
+  const isQa = data.diaryType === "qa";
+  diaryInput.hidden = isQa;
+  diaryQa.hidden = !isQa;
   diaryMessage.textContent = "";
 
-  if (day.diaryDraft !== null && day.diaryDraft !== day.diary) {
-    // 「保存」を押さずに閉じた → 一時保存した文章を戻して、編集中にする
-    diaryInput.value = day.diaryDraft;
-    diaryWarning.textContent = "まだ保存ボタンを押していません";
-    setDiaryEditing(true);
+  let unsaved; // 「保存」を押していない書きかけがあるか
+  let empty;   // まだ何も保存していないか
+
+  if (isQa) {
+    const saved = day.answers || ["", "", ""];
+    unsaved = Boolean(day.answersDraft) && day.answersDraft.join("\u0000") !== saved.join("\u0000");
+    const values = unsaved ? day.answersDraft : saved;
+    qaInputs.forEach(function (input, i) { input.value = values[i] || ""; });
+    empty = !day.answers;
   } else {
-    // 保存済みの日記を表示する
-    diaryInput.value = day.diary;
-    diaryWarning.textContent = "";
-    // 何も保存していないときは、すぐ書き始められるようにする
-    setDiaryEditing(day.diary === "");
+    unsaved = day.diaryDraft !== null && day.diaryDraft !== day.diary;
+    diaryInput.value = unsaved ? day.diaryDraft : day.diary;
+    empty = day.diary === "";
   }
+
+  // 「保存」を押さずに閉じた → 一時保存した文章を戻して、編集中にする
+  // 何も保存していないときは、すぐ書き始められるようにする
+  diaryWarning.textContent = unsaved ? "まだ保存ボタンを押していません" : "";
+  setDiaryEditing(unsaved || empty);
 }
 
 // --- 入力するたびに、一時保存する ---
@@ -830,10 +863,23 @@ diaryInput.addEventListener("input", function () {
   saveData();
 });
 
+qaInputs.forEach(function (input) {
+  input.addEventListener("input", function () {
+    const day = getDay();
+    const values = qaValues();
+    if (hasText(values) || day.answers) {
+      day.answersDraft = values;
+    } else {
+      delete day.answersDraft; // 全部消したら、書きかけはなし
+    }
+    saveData();
+  });
+});
+
 // --- 「編集」ボタン：入力できるようにする ---
 diaryEditButton.addEventListener("click", function () {
   setDiaryEditing(true);
-  diaryInput.focus();
+  (data.diaryType === "qa" ? qaInputs[0] : diaryInput).focus();
 });
 
 // --- 「保存」ボタン ---
@@ -841,8 +887,18 @@ let diaryMessageTimer = null;
 
 diarySaveButton.addEventListener("click", function () {
   const day = getDay();
-  day.diary = diaryInput.value;
-  day.diaryDraft = null; // 保存したので、一時保存は不要
+  if (data.diaryType === "qa") {
+    const values = qaValues();
+    if (hasText(values)) {
+      day.answers = values;
+    } else {
+      delete day.answers;
+    }
+    delete day.answersDraft; // 保存したので、一時保存は不要
+  } else {
+    day.diary = diaryInput.value;
+    day.diaryDraft = null; // 保存したので、一時保存は不要
+  }
   saveData();
 
   diaryWarning.textContent = "";  // 注意書きを消す
@@ -904,12 +960,33 @@ function showCardChoices() {
   cardChoices.forEach(function (box) {
     box.checked = data.cards.indexOf(box.dataset.card) !== -1;
   });
+  diaryTypeChoices.forEach(function (radio) {
+    radio.checked = radio.value === data.diaryType;
+  });
+  updateDiaryTypeChoices();
   settingsMessage.textContent = "";
 }
+
+// 日記の形式（どちらか1つ）。「今日の日記」を表示しないときは、選べない
+const diaryTypeChoices = document.querySelectorAll('input[name="diary-type"]');
+
+function updateDiaryTypeChoices() {
+  const usable = document.querySelector('[data-card="diary"]').checked;
+  diaryTypeChoices.forEach(function (radio) {
+    radio.disabled = !usable;
+  });
+}
+
+diaryTypeChoices.forEach(function (radio) {
+  radio.addEventListener("change", function () {
+    settingsMessage.textContent = "";
+  });
+});
 
 // チェックを変えただけでは、まだ反映しない（「保存」を押して反映する）
 cardChoices.forEach(function (box) {
   box.addEventListener("change", function () {
+    updateDiaryTypeChoices();
     settingsMessage.textContent = "";
   });
 });
@@ -918,8 +995,10 @@ document.getElementById("settings-save").addEventListener("click", function () {
   data.cards = CARD_IDS.filter(function (id) {
     return document.querySelector('[data-card="' + id + '"]').checked;
   });
+  data.diaryType = document.querySelector('input[name="diary-type"]:checked').value;
   saveData(); // アカウントに保存する（ほかの端末でも同じ表示になる）
   applyCards();
+  showDiary(); // 選んだ形式のカードにする
   settingsMessage.textContent = "保存しました";
 });
 
@@ -988,7 +1067,7 @@ function createMarks(day) {
   }
 
   // 日記：濃い緑
-  if (day.diary !== "" || (day.diaryDraft !== null && day.diaryDraft !== "")) {
+  if (day.diary !== "" || (day.diaryDraft !== null && day.diaryDraft !== "") || day.answers || day.answersDraft) {
     addMark("mark-diary", "日記");
   }
 
@@ -1229,15 +1308,23 @@ function renderChecklistPage(listName, bodyEl) {
   }
 }
 
-// 日記の一覧を描く
+// 日記の一覧を描く（自由に書いた日記も、質問の答えも、両方出す）
 function renderDiaryPage(bodyEl) {
   bodyEl.replaceChildren();
   let count = 0;
 
+  function addText(group, className, text) {
+    const p = document.createElement("p");
+    p.className = className;
+    p.textContent = text;
+    group.appendChild(p);
+  }
+
   Object.keys(data.days).sort().forEach(function (key) {
     const day = data.days[key];
     const text = day.diary !== "" ? day.diary : (day.diaryDraft || "");
-    if (text === "") {
+    const answers = day.answers || day.answersDraft;
+    if (text === "" && !answers) {
       return;
     }
     count++;
@@ -1246,16 +1333,22 @@ function renderDiaryPage(bodyEl) {
     group.className = "list-group";
     group.appendChild(createDayHeading(key));
 
-    const p = document.createElement("p");
-    p.className = "diary-text";
-    p.textContent = text;
-    group.appendChild(p);
-
-    if (day.diary === "") {
-      const note = document.createElement("p");
-      note.className = "warning";
-      note.textContent = "まだ保存ボタンを押していません";
-      group.appendChild(note);
+    if (text !== "") {
+      addText(group, "diary-text", text);
+      if (day.diary === "") {
+        addText(group, "warning", "まだ保存ボタンを押していません");
+      }
+    }
+    if (answers) {
+      answers.forEach(function (answer, i) {
+        if (answer !== "") {
+          addText(group, "diary-question", DIARY_QUESTIONS[i]);
+          addText(group, "diary-text", answer);
+        }
+      });
+      if (!day.answers) {
+        addText(group, "warning", "まだ保存ボタンを押していません");
+      }
     }
     bodyEl.appendChild(group);
   });

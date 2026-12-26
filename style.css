@@ -529,7 +529,7 @@ main li button:hover {
 /* 「まだ保存ボタンを押していません」の注意書き */
 .warning {
   margin-left: 12px;
-  color: #b26a00;
+  color: #d93025; /* 赤文字 */
   font-size: 0.85rem;
   font-weight: normal;
 }
@@ -1188,4 +1188,29 @@ main > nav[hidden],
 /* スクロールバーの有無で、カードの幅が変わらないように、場所を空けておく */
 html {
   scrollbar-gutter: stable;
+}
+
+/* ===== 質問に答える日記 ===== */
+#diary-qa label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.diary-question {
+  margin: 10px 0 0;
+  font-weight: bold;
+}
+
+/* 設定画面：日記の形式は、「今日の日記」の下に字下げする */
+.diary-types {
+  padding-left: 30px;
+}
+
+.diary-types input:disabled {
+  cursor: default;
+}
+
+.diary-types label:has(input:disabled) {
+  color: var(--text-sub);
+  cursor: default;
 }
